@@ -20,7 +20,7 @@ Swift + WKWebView 壳，加载 IPA 内置的 Vite 编译资源；业务页面共
 
 1.1.14 新增云笔记高清预览与矢量 PDF / SVG 导出，移动端预览页右上角「⋯」可导出当前页 SVG 或全部页 SVG ZIP；笔迹、文字保持矢量，截图页和原始图片保持位图。导出经系统文件面板保存。
 
-1.1.14 起 iOS 改为 **Beta 内测**，当前为 [1.1.15 Beta 2](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta2)，内部构建号 `10115.2`。Safari Canvas 不支持 WebP 编码时，调用包内 jSquash / libwebp 在本机 Worker 编码，不向外部转换服务发送文档；图库复用登录 ID，并通过统一鉴权流程获取 STS 与备用用户信息。
+1.1.14 起 iOS 改为 **Beta 内测**，当前为 [1.1.15 Beta 3](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta3)，内部构建号 `10115.3`。本次修复系统相册选择、文件生命周期及原生上传正文读取，并隔离退出前的旧认证请求。Safari Canvas 不支持 WebP 编码时，调用包内 jSquash / libwebp 在本机 Worker 编码，不向外部转换服务发送文档；图库复用登录 ID，并通过统一鉴权流程获取 STS 与备用用户信息。
 
 1.1.15 修复凌晨 OSS 上传目录日期：按北京时间（UTC+8）计算 STS 对应的日期，优先采用服务端响应的 Date 时间，避免设备时区影响。同一份笔记共用一次临时授权和固定目录，跨午夜仍将所有页面上传到同一根地址；授权过期时提示重试。OSS 请求签名中的 Date 仍为协议要求的 GMT，不能改为北京时间字符串。回归覆盖 00:00 / 08:00、跨午夜、跨年和闰日，以及不同设备时区；模拟授权策略和二进制传输，不向真实账号写入测试文件。
 

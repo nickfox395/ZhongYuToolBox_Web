@@ -17,7 +17,7 @@
 
 [Windows / Android 最新正式版](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/latest) · [开发中的三端源码](https://github.com/nickfox395/ZhongYuToolBox_Web/tree/feature/ios-liquid-glass-1.1.9) · [原作者项目](https://github.com/Loshop-Studio/ZhongYuToolBox_Web)
 
-当前 Windows / Android 正式版为 **1.1.14-aoki**；iOS 同为 **1.1.14**，改为独立 **Beta 内测**发布。新增云笔记高清矢量 PDF、当前页 SVG 与全部页面 SVG（ZIP）导出，沿用 npm 画板组件。Windows 提供安装程序和便携包，Android 提供 APK，iPhone / iPad 的未签名 IPA 仅放在 [iOS 1.1.14 Beta 内测页](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.14-ios-beta1)，不再放入正式版下载。
+当前 Windows / Android 正式版为 **1.1.15-aoki**；iOS 独立发布 **1.1.15 Beta 3 内测**。本次修复退出登录时的旧请求恢复会话，以及 iOS 相册选择、PDF 上传文件引用和正文读取；三端云笔记上传进度统一显示一位小数。保留云笔记高清矢量 PDF、当前页 SVG 与全部页面 SVG（ZIP）导出。Windows 提供安装程序和便携包，Android 提供 APK；iPhone / iPad 的未签名 IPA 仅放在 [iOS 1.1.15 Beta 3 内测页](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta3)，正式版附件不含 IPA。
 
 | 平台 | 下载文件 | 安装方式 |
 | --- | --- | --- |
