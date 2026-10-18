@@ -18,7 +18,14 @@
     // Export/render code may read an img.src rewritten to the native image scheme.
     // Fetch its original official URL through the existing binary bridge.
     if(typeof input==='string' && input.startsWith('zytb-image://fetch?')) input=new URL(input).searchParams.get('url');
-    const req = new Request(input instanceof Request ? input : new URL(String(input),location.href), init);
+    const target = input instanceof Request ? input : new URL(String(input),location.href);
+    // WebKit can lose the backing object when a Blob/File is wrapped in a
+    // Request's ReadableStream (NotFoundError). Read that original Blob directly.
+    // Keep native/local fetch behaviour unchanged; this applies to the bridge only.
+    const blobBody = typeof Blob !== 'undefined' && init?.body instanceof Blob && remote(input instanceof Request ? input.url : String(input)) ? init.body : null;
+    const req = new Request(target, blobBody ? {...init,body:undefined} : init);
+    if(blobBody && ['GET','HEAD'].includes(req.method))throw new TypeError('GET/HEAD requests cannot have a body');
+    if(blobBody?.type && !req.headers.has('Content-Type'))req.headers.set('Content-Type',blobBody.type);
     if (!remote(req.url)) return originalFetch(req);
     if (req.signal.aborted) throw new DOMException('请求已取消','AbortError');
     const session = await call('beginRequest');
@@ -26,7 +33,13 @@
     req.signal.addEventListener('abort',abort,{once:true});
     try {
       if(req.signal.aborted) throw new DOMException('请求已取消','AbortError');
-      if (req.body?.getReader) {
+      if (blobBody) {
+        for(let offset=0;offset<blobBody.size;offset+=192*1024) {
+          if(req.signal.aborted) throw new DOMException('请求已取消','AbortError');
+          const bytes=new Uint8Array(await blobBody.slice(offset,offset+192*1024).arrayBuffer());
+          await call('writeRequest',{session,offset,base64:encode(bytes)});
+        }
+      } else if (req.body?.getReader) {
         const reader=req.body.getReader(); let offset=0;
         for (;;) {
           const {value,done}=await reader.read(); if(done) break;
@@ -48,6 +61,7 @@
       // Preserve OSS Date supplied by the caller even if WebKit's Request header guard strips it.
       const headers=Object.fromEntries(req.headers);
       if(init?.headers) for(const [key,value] of new Headers(init.headers)) headers[key]=value;
+      if(req.signal.aborted)throw new DOMException('请求已取消','AbortError');
       const result=await call('request',{session,url:req.url,method:req.method,headers});
       if(req.signal.aborted) throw new DOMException('请求已取消','AbortError');
       const bytes = [204,205,304].includes(result.status) || req.method==='HEAD' ? null : (await originalFetch(result.bodyUrl)).body;

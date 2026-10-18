@@ -21,8 +21,9 @@
               v-if="!isPlus"
               ref="fileInput"
               type="file"
-              :accept="imageMode ? '.png,.jpg,.jpeg,.webp' : '.pdf'" multiple
+              :accept="imageMode ? 'image/*' : 'application/pdf,.pdf'" multiple
               class="pdf-file-input"
+              @click.stop
               @change="onFileInputChange"
             />
           </div>
@@ -37,7 +38,7 @@
           <div v-for="(job,index) in pdfFiles" :key="job.id" class="pdf-queue-row">
             <div class="queue-file"><strong>{{ index + 1 }}. {{ job.file.name }}</strong><small>{{ formatFileSize(job.file.size) }}</small></div>
             <el-input v-if="pdfFiles.length > 1" v-model="job.name" :aria-label="'笔记名称 ' + job.file.name" :disabled="job.status === 'success'" placeholder="笔记名称" />
-            <el-tag :type="job.status === 'failed' ? 'danger' : job.status === 'success' ? 'success' : 'info'">{{ {pending:'等待上传',uploading:'上传中',success:'已上传',failed:'失败'}[job.status] }}{{ job.status === 'uploading' ? ' ' + job.percent + '%' : '' }}</el-tag>
+            <el-tag :type="job.status === 'failed' ? 'danger' : job.status === 'success' ? 'success' : 'info'">{{ {pending:'等待上传',uploading:'上传中',success:'已上传',failed:'失败'}[job.status] }}{{ job.status === 'uploading' ? ' ' + formatProgress(job.percent) : '' }}</el-tag>
             <el-button :disabled="uploading || preparing" @click="applyFile(job.file)">预览</el-button><el-button :disabled="uploading || preparing" @click="removePdf(index)">移除</el-button>
             <small v-if="job.error" class="queue-error">{{ job.error }}</small>
           </div>
@@ -65,6 +66,7 @@
         <el-form-item label="进度">
           <el-progress
             :percentage="progressPercent"
+            :format="formatProgress"
             :status="progressStatus"
             :stroke-width="20"
             text-inside
@@ -127,6 +129,8 @@ import { saveBlobFile } from '@/utils/saveFile'
 import { imagesToPdf, validateImageFiles } from '@/utils/imagesToPdf'
 import { isPlus, pickFiles } from '@/utils/plusPicker'
 import { formatError, logError } from '@/utils/errorText'
+import { formatProgress } from '@/utils/progress'
+import { copyPickedFiles } from '@/utils/importFiles'
 
 const props = withDefaults(defineProps<{ source?: 'pdf' | 'images' }>(), { source: 'pdf' })
 const imageMode = computed(() => props.source === 'images')
@@ -209,11 +213,18 @@ function triggerPick() {
 }
 
 /** 原生 <input type="file"> 选中回调（桌面/网页端） */
-function onFileInputChange(e: Event) {
+async function onFileInputChange(e: Event) {
   const input = e.target as HTMLInputElement
-  if (imageMode.value && input.files?.length) addImages(Array.from(input.files))
-  else if (input.files?.length) addPdfs(Array.from(input.files))
-  input.value = '' // 允许重复选择同一个文件
+  const selected = input.files ? Array.from(input.files) : []
+  if (!selected.length) return
+  const revision = selectionRevision, imagesSelected = imageMode.value
+  try {
+    const files = PLATFORM === 'ios' ? await copyPickedFiles(selected, imagesSelected) : selected
+    if (disposed || selectionRevision !== revision || imageMode.value !== imagesSelected) return
+    if (imagesSelected) addImages(files)
+    else addPdfs(files)
+  } catch (error) { if (!disposed) ElMessage.error(formatError(error)) }
+  finally { input.value = '' } // Reset only after detaching every picker-backed file.
 }
 function addPdfs(files:File[]) {
   if (uploading.value || preparing.value) return
@@ -304,7 +315,7 @@ async function prepareImages(showPreview: boolean): Promise<File | null> {
     const file = await imagesToPdf(imageFiles.value.map(item => item.file), noteName.value.trim() || '图片笔记',
       (current, total) => {
         orientationText.value = '正在本地合成 PDF：' + current + '/' + total
-        if (uploading.value) { progressPercent.value = Math.round(10 * current / total); progressText.value = orientationText.value }
+        if (uploading.value) { progressPercent.value = 10 * current / total; progressText.value = orientationText.value }
       }, conversionAbort.signal, imageFiles.value.map(item => item.rotation))
     if (revision !== selectionRevision) return null
     preparedPdf.value = file
@@ -360,7 +371,7 @@ async function handleUpload() {
       noteName: uploadName,
       autoLandscape: !preparedPdf.value,
       onProgress: (p, t) => {
-        progressPercent.value = Math.round(needsImageConversion ? 10 + 0.9 * p : p)
+        progressPercent.value = needsImageConversion ? 10 + 0.9 * p : p
         progressText.value = t
       }
     })

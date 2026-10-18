@@ -1,5 +1,6 @@
 import { PLATFORM } from '@/config'
 import { logError } from '@/utils/errorText'
+import { copyPickedFiles } from '@/utils/importFiles'
 
 /** 是否处于 HBuilder 5+ 环境 */
 export const isPlus = PLATFORM === 'plus'
@@ -67,6 +68,7 @@ function galleryPickPaths(multiple: boolean, maximum: number): Promise<string[]>
  */
 export async function pickImages(opts: { multiple?: boolean; maximum?: number } = {}): Promise<File[]> {
   const multiple = !!opts.multiple
+  if (PLATFORM === 'ios') return pickFileByInput('image/*', multiple)
   // 主路径：<input type="file"> 由 5+ WebView 原生接管，返回标准 File（不卡线程、不卡死）
   try {
     const files = await withTimeout(
@@ -106,7 +108,7 @@ export async function pickFiles(accept: string, multiple = false): Promise<File[
  * 取消时 resolve([])（与旧行为一致），避免调用方误报“选择失败”。
  */
 function pickFileByInput(accept: string, multiple: boolean): Promise<File[]> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const input = document.createElement('input')
     input.type = 'file'
     if (accept) input.accept = accept
@@ -136,10 +138,13 @@ function pickFileByInput(accept: string, multiple: boolean): Promise<File[]> {
         }
       }, 800)
     }
-    input.onchange = () => {
+    input.onchange = async () => {
       const files = input.files ? Array.from(input.files) : []
-      cleanup()
-      resolve(files)
+      // Focus cancellation must not remove the input while its files are read.
+      settled = true
+      try { resolve(PLATFORM === 'ios' ? await copyPickedFiles(files, accept === 'image/*') : files) }
+      catch (error) { reject(error) }
+      finally { cleanup() }
     }
     window.addEventListener('focus', onFocus, false)
     // 用户手势内触发，5+ WebView 会调起系统选择器并通过 onchange 回传 File
@@ -148,6 +153,7 @@ function pickFileByInput(accept: string, multiple: boolean): Promise<File[]> {
 }
 
 function pickByInput(accept: string, multiple: boolean): Promise<File[]> {
+  if (PLATFORM === 'ios') return pickFileByInput(accept, multiple)
   return new Promise((resolve) => {
     const input = document.createElement('input')
     input.type = 'file'

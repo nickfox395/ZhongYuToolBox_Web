@@ -27,8 +27,6 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
     private var server: LocalAssetServer!, transport: NativeTransport!, bridge = ""
     private var guestID = "", guestLoaded = false, guestError = "", route = "/login"
     private var saveReply: ((Any?, String?) -> Void)?, saveURL: URL?
-    private var openReply: (([URL]?) -> Void)?
-    private var importedFiles: [URL] = []
     private let status = UILabel()
     private let backButton = UIButton(type: .system)
     private var canvasConstraints: [NSLayoutConstraint] = []
@@ -271,7 +269,7 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { if webView === guest { guestLoaded = false; guestError = "" } }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         if webView === guest { guestLoaded = guestError.isEmpty }
-        else { status.isHidden = true; view.setNeedsLayout() }
+        else if webView === main { main.isHidden = false; status.isHidden = true; view.setNeedsLayout() }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         if webView === guest { guestError = "页面进程已退出，请重新加载"; guestLoaded = false }
@@ -280,6 +278,11 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(webView, error) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(webView, error) }
     private func failed(_ web: WKWebView, _ error: Error) {
+        // Replaced/cancelled navigations are expected when leaving a page.
+        // A late callback from a closed guest must never hide the main canvas.
+        guard web === main || web === guest else { return }
+        let failure = error as NSError
+        if failure.domain == NSURLErrorDomain && failure.code == NSURLErrorCancelled { return }
         if web === guest { guestError = error.localizedDescription; guestLoaded = false }
         else { main.isHidden = true; status.isHidden = false; status.text = "界面加载失败：\(error.localizedDescription)" }
     }
@@ -290,20 +293,14 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url, HostPolicy.external(url) { UIApplication.shared.open(url) }; return nil
     }
-    // WebKit's built-in picker is used on iOS 16–18.3. Newer systems permit explicit multi-file document panels.
-    @available(iOS 18.4, *)
-    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
-        guard webView === main, frame.isMainFrame, HostPolicy.local(frame.request.url), openReply == nil, presentedViewController == nil else { completionHandler(nil); return }
-        openReply = completionHandler
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
-        picker.allowsMultipleSelection = parameters.allowsMultipleSelection; picker.delegate = self; present(picker, animated: true)
-    }
+    // Leave file inputs to WebKit's iOS picker: it supports Photos, camera and
+    // Files, respects accept/multiple, and owns the selected URLs' lifetime.
+    // A custom runOpenPanelWith(.item) incorrectly replaced Photos with Files.
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-        if let openReply { self.openReply = nil; importedFiles += urls; openReply(urls); return }
         finishSave(canceled: false)
     }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-        if let openReply { self.openReply = nil; openReply(nil); return }; finishSave(canceled: true)
+        finishSave(canceled: true)
     }
     private func finishSave(canceled: Bool) {
         let reply = saveReply; saveReply = nil; reply?(["canceled": canceled], nil)

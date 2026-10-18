@@ -13,6 +13,41 @@ final class NavigationUITests: XCTestCase {
         diagnostic.name = "Upload regression accessibility report"; diagnostic.lifetime = .keepAlways; add(diagnostic)
         XCTAssertTrue(completed && finished.label == "iOS上传回归通过", "Actual WKWebView HD note preview/HTTPS/WebP failure:\n" + app.debugDescription)
     }
+    func testLogoutKeepsLoginFormAndGuestNavigationUsable() {
+        let app = XCUIApplication(); app.launchArguments = ["--ios-ui-fixtures"]; app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.staticTexts["测试文章 1"].waitForExistence(timeout: 30))
+        let tabs = app.tabBars.firstMatch
+        tabs.buttons["我的"].tap()
+        XCTAssertTrue(web.buttons["账号与登录"].waitForExistence(timeout: 15))
+        web.buttons["账号与登录"].tap()
+        XCTAssertTrue(web.buttons["注销"].waitForExistence(timeout: 10))
+        web.buttons["注销"].tap()
+        XCTAssertTrue(web.buttons["登录"].waitForExistence(timeout: 10))
+        XCTAssertFalse(web.buttons["注销"].exists)
+        tabs.buttons["资源"].tap()
+        tabs.buttons["我的"].tap()
+        XCTAssertTrue(web.buttons["账号与登录"].waitForExistence(timeout: 10))
+        web.buttons["账号与登录"].tap()
+        XCTAssertTrue(web.buttons["登录"].waitForExistence(timeout: 10))
+        XCTAssertFalse(web.buttons["注销"].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "界面加载失败")).firstMatch.exists)
+    }
+    func testNoteImageUploadOffersSystemPhotoLibrary() {
+        let app = XCUIApplication(); app.launchArguments = ["--ios-ui-fixtures"]; app.launch()
+        let web = app.webViews.firstMatch
+        XCTAssertTrue(web.staticTexts["测试文章 1"].waitForExistence(timeout: 30))
+        let notes = web.buttons["笔记"]
+        XCTAssertTrue(notes.waitForExistence(timeout: 10)); notes.tap()
+        let images = web.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "图片上传")).firstMatch
+        XCTAssertTrue(images.waitForExistence(timeout: 15)); images.tap()
+        let choose = web.buttons["选择图片"]
+        XCTAssertTrue(choose.waitForExistence(timeout: 10)); choose.tap()
+        let photos = app.buttons.matching(NSPredicate(format: "label IN %@", ["Photo Library", "照片图库", "照片圖庫", "Choose Photo", "选择照片"])).firstMatch
+        XCTAssertTrue(photos.waitForExistence(timeout: 10), "Image input must offer Apple's Photo Library, not only a document browser: \(app.debugDescription)")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Cloud-note image upload offers native Photo Library"; shot.lifetime = .keepAlways; add(shot)
+    }
     func testFeedbackEntryAndTemplate() {
         let app = XCUIApplication(); app.launchArguments = ["--ios-ui-fixtures"]; app.launch()
         // UIKit tabs appear before Vue initializes its route-selection callback.

@@ -39,8 +39,8 @@ for(const kind of selectedDevice ? [selectedDevice] : ['iPhone','iPad']) {
   {
    const bundle=join(output,kind === 'iPhone' ? 'NavigationUI.xcresult' : 'iPadLandscapeUI.xcresult')
    const cases=kind === 'iPhone'
-    ? ['testIosUploadConversionAndTransport','testFeedbackEntryAndTemplate','testBoardReplyFitsPhoneAndSupportsEditing','testNativeGroupsAndSystemGlass','testColumnLayoutImagesAndNativeBack']
-    : ['testIosUploadConversionAndTransport','testIPadLandscapeContentFitsScreen']
+    ? ['testIosUploadConversionAndTransport','testLogoutKeepsLoginFormAndGuestNavigationUsable','testNoteImageUploadOffersSystemPhotoLibrary','testFeedbackEntryAndTemplate','testBoardReplyFitsPhoneAndSupportsEditing','testNativeGroupsAndSystemGlass','testColumnLayoutImagesAndNativeBack']
+    : ['testIosUploadConversionAndTransport','testLogoutKeepsLoginFormAndGuestNavigationUsable','testNoteImageUploadOffersSystemPhotoLibrary','testIPadLandscapeContentFitsScreen']
    const test=spawnSync('xcodebuild',[
     '-project','native-ios/ZhongYuToolBox.xcodeproj','-scheme','ZhongYuToolBox',
     '-configuration','Release','-destination',`platform=iOS Simulator,id=${device.udid}`,

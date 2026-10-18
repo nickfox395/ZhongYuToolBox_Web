@@ -4,6 +4,7 @@
  * 401 时自动恢复：先 refreshToken，失败再用记录的凭据自动重新登录，然后重试一次。
  */
 import { API_BASE_URL, IS_BROWSER } from '@/config'
+import { authSession, ensureAuthSession } from '@/utils/authSession'
 
 export interface RequestOptions extends RequestInit {
   /** 是否跳过 token 注入（如登录接口） */
@@ -34,33 +35,41 @@ async function getDefaultBaseUrl(): Promise<string> {
 }
 
 /** 正在进行的恢复流程（并发 401 只处理一次） */
-let recovering: Promise<boolean> | null = null
+let recovering: { revision: number; promise: Promise<boolean> } | null = null
 
 /** 尝试恢复登录态：先刷新 token，失败则自动重新登录 */
-async function tryRecover(): Promise<boolean> {
-  if (recovering) return recovering
-  recovering = (async () => {
+async function tryRecover(revision: number): Promise<boolean> {
+  ensureAuthSession(revision)
+  if (recovering?.revision === revision) return recovering.promise
+  const promise = (async () => {
     const { useAuthStore } = await import('@/stores/auth')
     const auth = useAuthStore()
     try {
+      ensureAuthSession(revision)
+      if (!auth.token) return false
       const refreshed = await auth.doRefresh()
+      ensureAuthSession(revision)
       if (refreshed) return true
       await auth.autoRelogin()
+      ensureAuthSession(revision)
       return true
     } catch {
       return false
     }
   })()
+  const entry = { revision, promise }
+  recovering = entry
   try {
-    return await recovering
+    return await promise
   } finally {
-    recovering = null
+    if (recovering === entry) recovering = null
   }
 }
 
-async function redirectLogin() {
+async function redirectLogin(revision: number) {
   try {
     const { default: router } = await import('@/router')
+    ensureAuthSession(revision)
     router.push('/login')
   } catch {
     /* ignore */
@@ -73,6 +82,11 @@ export async function request<T = any>(
 ): Promise<T> {
   const { skipAuth, baseUrl, raw, skipRecover, headers, ...rest } = options
   const token = localStorage.getItem('token')
+  const session = authSession()
+  const ensure = () => {
+    if (!skipAuth) ensureAuthSession(session.revision)
+    if (options.signal?.aborted) throw new DOMException('请求已取消', 'AbortError')
+  }
 
   const finalHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -95,35 +109,62 @@ export async function request<T = any>(
     fetchOptions.referrerPolicy = 'no-referrer'
   }
 
-  const resp = await fetch(fullUrl, fetchOptions)
-
-  // 401：尝试恢复登录态并重试一次
-  if (resp.status === 401 && !skipAuth && !skipRecover) {
-    const recovered = await tryRecover()
-    if (recovered) {
-      return request<T>(url, { ...options, skipRecover: true })
-    }
-    const { useAuthStore } = await import('@/stores/auth')
-    useAuthStore().logout()
-    await redirectLogin()
-    throw new Error('登录已过期，请重新登录')
+  ensure()
+  // Abort protected native/fetch requests on logout, while respecting caller cancellation.
+  const controller = new AbortController()
+  const abort = () => controller.abort()
+  const signals = [options.signal, ...(!skipAuth ? [session.signal] : [])].filter((s): s is AbortSignal => !!s)
+  for (const signal of signals) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', abort, { once: true })
   }
+  fetchOptions.signal = controller.signal
+  let expiredRevision: number | undefined
+  try {
+    const resp = await fetch(fullUrl, fetchOptions)
+    ensure()
 
-  if (!resp.ok) {
-    let msg = `请求失败: ${resp.status}`
-    try {
-      const errJson = await resp.json()
-      msg = errJson.error?.message || errJson.message || msg
-    } catch {
-      /* ignore */
+    // 401：尝试恢复登录态并重试一次
+    if (resp.status === 401 && !skipAuth && !skipRecover) {
+      const recovered = token ? await tryRecover(session.revision) : false
+      ensure()
+      if (recovered) {
+        return request<T>(url, { ...options, skipRecover: true })
+      }
+      const { useAuthStore } = await import('@/stores/auth')
+      ensure()
+      useAuthStore().logout()
+      expiredRevision = authSession().revision
+      await redirectLogin(expiredRevision)
+      throw new Error('登录已过期，请重新登录')
     }
-    throw new Error(msg)
-  }
 
-  if (raw) return resp as unknown as T
-  const json = await resp.json()
-  if (json?.success === false) throw new Error(json.error?.message || '官方接口拒绝该操作')
-  return json as T
+    if (!resp.ok) {
+      let msg = `请求失败: ${resp.status}`
+      try {
+        const errJson = await resp.json()
+        msg = errJson.error?.message || errJson.message || msg
+      } catch {
+        /* ignore */
+      }
+      throw new Error(msg)
+    }
+
+    if (raw) return resp as unknown as T
+    const json = await resp.json()
+    ensure()
+    if (json?.success === false) throw new Error(json.error?.message || '官方接口拒绝该操作')
+    return json as T
+  } catch (error) {
+    if (expiredRevision !== undefined) ensureAuthSession(expiredRevision)
+    else {
+      ensure()
+      if (controller.signal.aborted) throw new DOMException('请求已取消', 'AbortError')
+    }
+    throw error
+  } finally {
+    for (const signal of signals) signal.removeEventListener('abort', abort)
+  }
 }
 
 /** ABP 框架接口返回结构：{ result, targetUrl, success, error, unAuthorizedRequest } */

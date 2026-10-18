@@ -16,7 +16,7 @@
       </nav>
       <div class="ios-page-stage" :class="{ embedded: route.path === '/course', 'ios-fixed-feature': fixedFeature }">
         <router-view v-slot="{ Component, route: pageRoute }">
-          <keep-alive><component :is="Component" v-if="pageRoute.meta.keepAlive" :key="String(pageRoute.name) + '|' + auth.apiBaseUrl + '|' + auth.userId" /></keep-alive>
+          <keep-alive :key="auth.sessionRevision"><component :is="Component" v-if="pageRoute.meta.keepAlive" :key="String(pageRoute.name) + '|' + auth.apiBaseUrl + '|' + auth.userId" /></keep-alive>
           <component :is="Component" v-if="!pageRoute.meta.keepAlive" :key="String(pageRoute.name) + '|' + auth.apiBaseUrl + '|' + auth.userId" />
         </router-view>
       </div>
@@ -74,7 +74,10 @@ watch(() => route.fullPath, async (value, previous) => {
   ;(window as any).nativeHost?.syncNavigation?.({ path: route.path, title: heading.value, group, canGoBack: backAvailable.value })?.catch(() => {})
   await nextTick(); if (scroller.value) scroller.value.scrollTop = scrollPositions.get(value) || 0
 }, { immediate: true })
-watch(() => auth.userId, () => scrollPositions.clear())
+watch(() => auth.sessionRevision, () => {
+  scrollPositions.clear(); searchOpen.value = false
+  Object.assign(remembered, { resources: '/note', assessment: '/exam', questions: '/quora', me: '/me' })
+})
 function selectGroup(group: MobileGroup) {
   const path = auth.isLoggedIn && group !== 'me' ? remembered[group] : guestRemembered[group]
   router.push(path)

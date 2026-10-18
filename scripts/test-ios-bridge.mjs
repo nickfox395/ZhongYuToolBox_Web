@@ -14,9 +14,9 @@ function sandbox(guest=false,options={}){
   class XHR extends EventTarget{constructor(){super();this.responseType='';this.timeout=0;this.withCredentials=false}open(){} }
   const GuardedRequest=class extends Request {
     constructor(...args){super(...args);if(options.stripDate)this.headers.delete('Date')}
-    get body(){return options.noBodyStream?null:super.body}
+    get body(){if(options.brokenBodyStream)throw new DOMException('The object can not be found here.','NotFoundError');return options.noBodyStream?null:super.body}
   }
-  const context={URL,Request:GuardedRequest,Response,Headers,Event,EventTarget,Uint8Array,DOMException,AbortController,Proxy,Object,Map,Set,JSON,
+  const context={URL,Request:GuardedRequest,Response,Headers,Blob,File,Event,EventTarget,Uint8Array,DOMException,AbortController,Proxy,Object,Map,Set,JSON,
     setTimeout,clearTimeout,btoa,atob,console,location:new URL(guest?'https://sxz.school.zykj.org/index.html':'http://127.0.0.1:18765/index.html'),
     XMLHttpRequest:XHR,document:{addEventListener(){},documentElement:{classList:{add(){}}}},addEventListener:listeners.addEventListener.bind(listeners),dispatchEvent:listeners.dispatchEvent.bind(listeners),
     fetch:async(input)=>{const url=typeof input==='string'?input:input.url;if(!responses.has(url))throw Error('Unexpected native browser fetch: '+url);return new Response(responses.get(url))}
@@ -93,6 +93,17 @@ for(const method of ['POST','PUT']){
  checks.push('旧版 WebKit 无 Request.body 流时 '+method+' 仍完整发送 600 KB 文件')
 }
 const imageSource='https://ezy-sxz.oss-cn-hangzhou.aliyuncs.com/a.png?signature=a%2Bb&x=2';
+// Reproduce WebKit's Request-body NotFoundError while preserving readable Blob bytes.
+const brokenStream=sandbox(false,{brokenBodyStream:true,stripDate:true})
+for(const body of [new Blob([bytes],{type:'image/webp'}),new File([bytes],'TEST_ONLY.pdf',{type:'application/pdf'})]) {
+ const uploaded=await brokenStream.context.fetch('https://test.oss-cn-hangzhou.aliyuncs.com/test',{method:'PUT',body,headers:{Date:'Thu, 01 Oct 2026 00:00:00 GMT'}})
+ assert.deepEqual(new Uint8Array(await uploaded.arrayBuffer()),bytes)
+ assert.equal(brokenStream.calls.filter(c=>c.method==='request').at(-1).args.headers['content-type'],body.type)
+ checks.push('Request.body 抛 NotFoundError 时直接分块读取原始 '+body.type+'，600 KB 上传完整')
+}
+check(brokenStream.calls.filter(c=>c.method==='writeRequest').every(c=>Buffer.from(c.args.base64,'base64').length<=192*1024),'文件上传分块不超过原生桥限制')
+await assert.rejects(()=>brokenStream.context.fetch('https://test.oss-cn-hangzhou.aliyuncs.com/test',{method:'GET',body:new Blob([bytes])}),/GET\/HEAD/)
+checks.push('Blob 上传保留 MIME，GET/HEAD 不接受请求正文')
 const mappedImage=context.__zytbImageUrl(imageSource);
 check(mappedImage.startsWith('zytb-image://fetch?')&&new URL(mappedImage).searchParams.get('url')===imageSource,'原生图片地址保留签名参数和完整 URL')
 for(const blocked of ['https://zykj.org.evil.test/a.png','http://127.0.0.1:18765/a.png','https://user:password@zykj.org/a.png','data:image/png;base64,a','https://zykj.org:8080/a.png'])check(context.__zytbImageUrl(blocked)===blocked,'图片代理不扩大官方主机白名单：'+blocked)

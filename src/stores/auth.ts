@@ -6,6 +6,9 @@ import { loginApi, getUserInfo, refreshTokenApi, discoverSchool } from '@/api/au
 import { IS_BROWSER, PLATFORM, IS_WINDOWS } from '@/config'
 import { reportLogin } from '@/utils/track'
 import { readSavedLogin, saveRememberedLogin, clearLoginOnLogout } from '@/utils/rememberLogin'
+import { authSession, nextAuthSession, ensureAuthSession } from '@/utils/authSession'
+
+const relogins = new WeakMap<object, { revision: number; promise: Promise<void> }>()
 
 function parseJwt(token: string): any {
   try {
@@ -31,6 +34,7 @@ interface AuthState {
   userId: string
   apiBaseUrl: string
   refreshTimer: number | null
+  sessionRevision: number
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -42,7 +46,8 @@ export const useAuthStore = defineStore('auth', {
     schoolCode: localStorage.getItem('schoolCode') || 'sxz',
     userId: localStorage.getItem('userId') || '',
     apiBaseUrl: localStorage.getItem('apiBaseUrl') || '',
-    refreshTimer: null
+    refreshTimer: null,
+    sessionRevision: authSession().revision
   }),
   getters: {
     isLoggedIn: (s) => !!s.token && !isTokenExpired(s.token),
@@ -71,15 +76,26 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem('apiBaseOrigin', apiBaseUrl)
     },
     async login(account: string, password: string, schoolSelect: string, schoolCode: string, rememberPassword = !!readSavedLogin()) {
+      this.stopRefresh()
+      this.sessionRevision = nextAuthSession()
+      return this.authenticate(account, password, schoolSelect, schoolCode, rememberPassword, this.sessionRevision)
+    },
+    async authenticate(account: string, password: string, schoolSelect: string, schoolCode: string, rememberPassword: boolean, revision: number) {
+      ensureAuthSession(revision)
       const code = schoolSelect === 'other' ? schoolCode : 'sxz'
       if (!code) throw new Error('请输入学校代码')
       const info = await discoverSchool(code)
+      ensureAuthSession(revision)
       const apiBaseUrl = info.server
-      if (info.webServer) localStorage.setItem('iframeBase', info.webServer)
       const result = await loginApi(account, password, apiBaseUrl)
-      this.setTokenInfo(result)
+      ensureAuthSession(revision)
       const userInfo = await getUserInfo(apiBaseUrl, result.accessToken)
+      ensureAuthSession(revision)
+      // Commit only a fully authenticated session; never restore a logged-out one.
+      this.setTokenInfo(result)
       this.setUserInfo(userInfo, apiBaseUrl)
+      if (info.webServer) localStorage.setItem('iframeBase', info.webServer)
+      else localStorage.removeItem('iframeBase')
       // Keep the actual selected school when GetInfoAsync omits schoolCode.
       const effectiveSchool = schoolSelect === 'other' ? schoolCode : 'sxz'
       this.schoolCode = effectiveSchool
@@ -93,21 +109,32 @@ export const useAuthStore = defineStore('auth', {
     },
     /** 用记录的凭据自动重新登录（401 刷新失败后的兜底） */
     async autoRelogin() {
+      const revision = authSession().revision
+      if (!this.token) throw new Error('已退出登录，请手动登录')
       const saved = readSavedLogin()
       if (!saved) throw new Error('无可用登录凭据')
-      await this.login(saved.account, saved.password, saved.schoolSelect, saved.schoolCode, true)
+      const active = relogins.get(this)
+      if (active?.revision === revision) return active.promise
+      const promise = this.authenticate(saved.account, saved.password, saved.schoolSelect, saved.schoolCode, true, revision).then(() => {})
+      const entry = { revision, promise }
+      relogins.set(this, entry)
+      try { await promise } finally { if (relogins.get(this) === entry) relogins.delete(this) }
     },
     async doRefresh(): Promise<boolean> {
       if (!this.token || !this.refreshToken) return false
+      const revision = authSession().revision
+      const token = this.token, refreshToken = this.refreshToken
       try {
-        const result = await refreshTokenApi(this.apiBaseUrl, this.refreshToken, this.token)
+        const result = await refreshTokenApi(this.apiBaseUrl, refreshToken, token)
+        ensureAuthSession(revision)
+        if (this.token !== token || this.refreshToken !== refreshToken) return !!this.token
         if (result) {
           this.setTokenInfo(result)
           return true
         }
         return false
       } catch (e) {
-        console.error('刷新 token 失败:', e)
+        if ((e as Error).name !== 'AbortError') console.error('刷新 token 失败:', e)
         return false
       }
     },
@@ -130,12 +157,15 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     logout() {
+      this.sessionRevision = nextAuthSession()
       this.token = ''
       this.refreshToken = ''
       this.realName = ''
       this.photo = ''
       this.userId = ''
       this.schoolCode = 'sxz'
+      this.apiBaseUrl = ''
+      for (const key of ['apiBaseUrl', 'apiBaseOrigin', 'iframeBase']) localStorage.removeItem(key)
       localStorage.removeItem('token')
       localStorage.removeItem('refreshToken')
       localStorage.removeItem('tokenExpire')

@@ -41,6 +41,8 @@ setActivePinia(createPinia());const {useAuthStore}=await import(pathToFileURL(au
 await auth.login(fake.account,fake.password,'other',fake.schoolCode,false);assert.equal(values.has('loginPassword'),false)
 await auth.login(fake.account,fake.password,'other',fake.schoolCode,true);auth.logout()
 assert.equal(values.has('token'),false);assert.equal(values.has('refreshToken'),false);assert.deepEqual(readSavedLogin(storage),fake)
+await assert.rejects(()=>auth.autoRelogin(),/已退出登录/)
+await auth.login(fake.account,fake.password,'other',fake.schoolCode,true)
 await auth.autoRelogin();assert.equal(globalThis.__rememberLoginCalls.at(-1).password,fake.password)
 forgetSavedLogin(storage);await assert.rejects(()=>auth.autoRelogin(),/无可用登录凭据/)
 globalThis.__rememberLoginFails=true;await assert.rejects(()=>auth.login(fake.account,fake.password,'sxz','',true),/test denied/)

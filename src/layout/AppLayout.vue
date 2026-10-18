@@ -66,7 +66,7 @@
           </div>
           <router-view v-slot="{ Component, route }">
             <transition name="fade" mode="out-in">
-              <keep-alive v-if="route.meta.keepAlive">
+              <keep-alive v-if="route.meta.keepAlive" :key="auth.sessionRevision">
                 <component :is="Component" :key="String(route.name) + '|' + auth.apiBaseUrl + '|' + auth.userId" />
               </keep-alive>
               <component :is="Component" v-else :key="String(route.name) + '|' + auth.apiBaseUrl + '|' + auth.userId" />
