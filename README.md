@@ -11,7 +11,7 @@
 2. **填写「操作步骤」「预期结果」和「实际结果 / 报错」，准备好报错截图。**
 3. **点击「复制反馈信息」，将反馈内容和截图发送到页面显示的 QQ 交流群；也可点击「在 GitHub 提交问题」，补充内容后提交 Issue。**
 
-反馈入口已包含在 Windows / Android 1.1.15 正式版与 iOS 1.1.15 Beta 2 中。反馈页面会自动带上应用版本、运行平台和系统 / 浏览器信息，不自动提交账号或学习资料。页面显示的 QQ 交流群为 `1067807011`。
+反馈入口已包含在 Windows / Android 1.1.15 正式版与 iOS 1.1.15 Beta 3 中。反馈页面会自动带上应用版本、运行平台和系统 / 浏览器信息，不自动提交账号或学习资料。页面显示的 QQ 交流群为 `1067807011`。
 
 <p><img src="docs/screenshots/iphone-feedback-beta2.png" alt="1.1.14 Beta 2 实际 iPhone 应用内问题反馈入口" width="300"></p>
 
@@ -43,15 +43,30 @@
 
 [Windows / Android 最新正式版](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/latest) · [开发中的三端源码](https://github.com/nickfox395/ZhongYuToolBox_Web/tree/feature/ios-liquid-glass-1.1.9) · [原作者项目](https://github.com/Loshop-Studio/ZhongYuToolBox_Web)
 
-当前 Windows / Android 正式版为 **1.1.15-aoki**；iOS 同为 **1.1.15**，独立 **Beta 内测**发布。Windows 提供安装程序和便携包，Android 提供 APK，iPhone / iPad 的未签名 IPA 仅放在 [iOS 1.1.15 Beta 2 内测页](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta2)，不放入正式版下载。保留云笔记高清矢量 PDF、SVG / ZIP 导出与所有既有功能。
+当前 Windows / Android 正式版为 **1.1.15-aoki**；iOS 同为 **1.1.15**，独立 **Beta 内测**发布。Windows 提供安装程序和便携包，Android 提供 APK，iPhone / iPad 的未签名 IPA 仅放在 [iOS 1.1.15 Beta 3 内测页](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta3)，不放入正式版下载。保留云笔记高清矢量 PDF、SVG / ZIP 导出与所有既有功能。
 
 | 平台 | 下载文件 | 安装方式 |
 | --- | --- | --- |
 | Windows 10/11 x64 | `Windows-x64-Setup.exe` 或便携 ZIP | 运行安装程序；便携版完整解压后打开 exe，需要系统 WebView2 Runtime |
 | Android 8.0+ | `Android.apk` | 在 Android 设备打开 APK，按系统提示安装，需要较新的系统 WebView |
-| iPhone / iPad · iOS 16+ | `1.1.15-iOS-beta2-unsigned.ipa` | 未签名包需自行签名（如爱思助手）后安装，并在设备设置中完成信任；iOS 26 使用系统 Liquid Glass 导航 |
+| iPhone / iPad · iOS 16+ | `1.1.15-iOS-beta3-unsigned.ipa` | 未签名包需自行签名（如爱思助手）后安装，并在设备设置中完成信任；iOS 26 使用系统 Liquid Glass 导航 |
 
 安装包不包含账号、密码、Token 或个人笔记。Windows 同一系统用户的不同便携版本复用 `%LOCALAPPDATA%\ZhongYuToolbox-aoki-WebView2` 的既有登录缓存；自动登录不等于账号被打进安装包。
+
+## 2026-10-18 · 退登、相册与上传修复
+
+**Windows / Android 正式版仍为 1.1.15，请重新下载附件覆盖安装；iOS 独立发布 [1.1.15 Beta 3](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta3)，内部构建号 10115.3，继续作为 Pre-release 内测。**
+
+- 三端云笔记 PDF、图片及批量队列上传进度保留一位小数。
+- 修复退出后旧刷新、自动登录和迟到请求恢复旧会话的问题；退出清理页面缓存，主动记住的密码仍可填入登录表单。
+- iOS 恢复 WebKit 系统照片／文件选择器；先复制所选文件再清空输入框，避免文件引用失效；原生上传桥直接分块读取 Blob/File，处理 Request 正文流的 NotFoundError。
+- Windows 提供安装程序／便携包，Android 沿用原签名；iOS IPA 仍需自行重新签名。作者统计保持开启，本地错题分类体验功能不在发行包内。
+
+安装包来源、文件摘要见 Release 附件的 BUILD_INFO 与 SHA256SUMS；本次源码为 [3860024](https://github.com/nickfox395/ZhongYuToolBox_Web/commit/3860024925407373f423f905b6cbedbbe31e059a)。
+
+**iPad 相册入口实装截图**：在 iOS 26 模拟器运行 Beta 3，点击图片上传区域后显示系统「Photo Library / Choose Files」菜单，进度显示为一位小数。相册入口、上传转换及横屏回归通过；退登后切换底栏的原生用例尚未通过，iOS 仍为 Beta，不代表真机上传已全面验证。
+
+<p><img src="docs/screenshots/ipad-photo-library-1.1.15-beta3.png" alt="1.1.15 Beta 3 在 iPad 模拟器中打开系统照片图库选择菜单" width="520"></p>
 
 ## 1.1.15 · 高清笔记修复（2026-10-07 追加）
 
