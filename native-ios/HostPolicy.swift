@@ -21,6 +21,13 @@ enum HostPolicy {
         }
         return false
     }
+    // Navigation only: this origin never receives the Toolbox networking/file bridge.
+    static func jointExam(_ url: URL?) -> Bool {
+        guard let url else { return false }
+        return url.scheme == "https" && ["m.dongni100.com", "m.nicezhuanye.com", "school.nicezhuanye.com"].contains(url.host?.lowercased() ?? "") &&
+            (url.port == nil || url.port == 443) && url.user == nil && url.password == nil
+    }
+    static func guestNavigation(_ url: URL?) -> Bool { remote(url) || jointExam(url) }
     // Legacy OSS links may be HTTP. OSS supports HTTPS; keep the signed query intact.
     static func transportURL(_ url: URL) -> URL {
         guard remote(url), url.scheme == "http", let host = url.host?.lowercased(),

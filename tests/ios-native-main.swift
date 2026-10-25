@@ -4,6 +4,14 @@ var checks = 0
 func check(_ value: @autoclosure () -> Bool, _ name: String) { precondition(value(), name); checks += 1 }
 for url in ["http://sxz.api.zykj.org/api/test", "https://hagateway.zykj.org/api/discovery/sxz", "https://ezy-sxz.oss-cn-hangzhou.aliyuncs.com/test", "https://cloud.linspirer.com:883/public-interface.php"] { check(HostPolicy.remote(URL(string: url)), "Official host allowed") }
 for url in ["https://zykj.org.evil.test", "https://evilzykj.org", "http://127.0.0.1:18765", "file:///etc/passwd", "https://token@zykj.org/test", "https://zykj.org:8888", "https://tbapi.loshop.com.cn/api/login"] { check(!HostPolicy.remote(URL(string: url)), "Unapproved host rejected") }
+check(HostPolicy.guestNavigation(URL(string:"https://m.dongni100.com/auth/jwt?appId=TEST&token=TEST")), "Joint exam SSO opens in a top-level guest")
+check(!HostPolicy.remote(URL(string:"https://m.dongni100.com/api")), "Joint exam never gains native network bridge access")
+for host in ["m.nicezhuanye.com", "school.nicezhuanye.com"] {
+    check(HostPolicy.jointExam(URL(string:"https://" + host + "/login/dongniLogin.html")), "Official SSO subsequent destination stays embedded")
+    check(!HostPolicy.remote(URL(string:"https://" + host + "/api")), "SSO destination has no native networking privileges")
+    check(!HostPolicy.jointExam(URL(string:"https://" + host + ".evil.test/")), "SSO destination suffix boundary")
+}
+for url in ["http://m.dongni100.com/", "https://m.dongni100.com.evil.test/", "https://user@m.dongni100.com/", "https://m.dongni100.com:8443/", "https://other.dongni100.com/"] { check(!HostPolicy.guestNavigation(URL(string:url)), "SSO navigation exact origin boundary") }
 check(HostPolicy.release(URL(string:"https://api.github.com/repos/nickfox395/ZhongYuToolBox_Web/releases/latest"), method:"GET"), "Own public release metadata allowed")
 check(!HostPolicy.release(URL(string:"https://api.github.com/repos/nickfox395/ZhongYuToolBox_Web/releases/latest"), method:"POST"), "Release writes rejected")
 check(!HostPolicy.release(URL(string:"https://api.github.com/repos/other/private/releases/latest"), method:"GET"), "Other repositories rejected")

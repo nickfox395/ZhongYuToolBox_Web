@@ -26,6 +26,7 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
     private var main: WKWebView!, guest: WKWebView?
     private var server: LocalAssetServer!, transport: NativeTransport!, bridge = ""
     private var guestID = "", guestLoaded = false, guestError = "", route = "/login"
+    private var guestJointExam = false
     private var saveReply: ((Any?, String?) -> Void)?, saveURL: URL?
     private let status = UILabel()
     private let backButton = UIButton(type: .system)
@@ -158,7 +159,7 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
         currentWebGroup = groups[index]
         main?.evaluateJavaScript("window.__zytbSelectGroup && window.__zytbSelectGroup('\(groups[index])')", completionHandler: nil)
     }
-    private func makeWebView(privileged: Bool, script: String = "") -> WKWebView {
+    private func makeWebView(privileged: Bool, script: String = "", unbridged: Bool = false) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = privileged ? .default() : .nonPersistent()
         config.allowsInlineMediaPlayback = true
@@ -175,9 +176,11 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
             startup += "\nif(localStorage.getItem('ios-ui-fixture')==='true')localStorage.clear();"
         }
         #endif
-        config.setURLSchemeHandler(imageHandler, forURLScheme: ImageSchemeHandler.scheme)
-        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "zytb")
-        config.userContentController.addUserScript(WKUserScript(source: startup, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if !unbridged {
+            config.setURLSchemeHandler(imageHandler, forURLScheme: ImageSchemeHandler.scheme)
+            config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "zytb")
+            config.userContentController.addUserScript(WKUserScript(source: startup, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         let web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self; web.uiDelegate = self
         web.isOpaque = false; web.backgroundColor = .clear; web.scrollView.contentInsetAdjustmentBehavior = .never
@@ -216,9 +219,10 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
             guard let value = args["url"] as? String, let url = URL(string: value), HostPolicy.external(url) else { reply(nil, "不支持的外部链接"); return }
             UIApplication.shared.open(url); reply(true, nil)
         case "openEmbedded":
-            guard let value = args["url"] as? String, let url = URL(string: value), HostPolicy.remote(url), let id = args["id"] as? String else { reply(nil, "不支持的内嵌页面地址"); return }
+            guard let value = args["url"] as? String, let url = URL(string: value), HostPolicy.guestNavigation(url), let id = args["id"] as? String else { reply(nil, "不支持的内嵌页面地址"); return }
             closeGuest(); guestID = id; guestLoaded = false; guestError = ""
-            guest = makeWebView(privileged: false, script: args["script"] as? String ?? "")
+            guestJointExam = HostPolicy.jointExam(url)
+            guest = makeWebView(privileged: false, script: args["script"] as? String ?? "", unbridged: guestJointExam)
             view.insertSubview(guest!, belowSubview: tabBar); view.bringSubviewToFront(backButton)
             resizeGuest(args); guest?.load(URLRequest(url: url)); reply(true, nil)
         case "resizeEmbedded": if guestID == (args["id"] as? String) { resizeGuest(args) }; reply(true, nil)
@@ -250,7 +254,7 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
     }
     private func closeGuest() {
         guest?.stopLoading(); guest?.configuration.userContentController.removeScriptMessageHandler(forName: "zytb", contentWorld: .page)
-        guest?.removeFromSuperview(); guest = nil; guestID = ""; guestLoaded = false; guestError = ""
+        guest?.removeFromSuperview(); guest = nil; guestID = ""; guestLoaded = false; guestError = ""; guestJointExam = false
     }
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)
@@ -262,7 +266,7 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = action.request.url else { decisionHandler(.cancel); return }
         if action.targetFrame?.isMainFrame == false { decisionHandler(.allow); return }
-        if webView === main && HostPolicy.local(url) || webView === guest && HostPolicy.remote(url) { decisionHandler(.allow); return }
+        if webView === main && HostPolicy.local(url) || webView === guest && (guestJointExam ? HostPolicy.jointExam(url) : HostPolicy.remote(url)) { decisionHandler(.allow); return }
         if HostPolicy.external(url) { UIApplication.shared.open(url) }
         decisionHandler(.cancel)
     }
@@ -291,7 +295,11 @@ final class ToolboxController: UITabBarController, UITabBarControllerDelegate, W
         decisionHandler(.allow)
     }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url, HostPolicy.external(url) { UIApplication.shared.open(url) }; return nil
+        if let url = action.request.url {
+            if webView === guest && guestJointExam && HostPolicy.jointExam(url) { webView.load(action.request) }
+            else if HostPolicy.external(url) { UIApplication.shared.open(url) }
+        }
+        return nil
     }
     // Leave file inputs to WebKit's iOS picker: it supports Photos, camera and
     // Files, respects accept/multiple, and owns the selected URLs' lifetime.

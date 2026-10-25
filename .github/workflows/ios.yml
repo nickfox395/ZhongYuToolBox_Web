@@ -19,6 +19,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm run test:joint-exam
       - run: npm run test:login
       - run: npm run test:update
       - run: npm run test:stats

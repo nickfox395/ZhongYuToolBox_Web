@@ -55,6 +55,7 @@ internal sealed class ToolboxWindow : Window {
     }) { Timeout = TimeSpan.FromMinutes(5) };
     CoreWebView2Environment environment;
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr hwnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
 
     public ToolboxWindow(bool qaMode, string devUrl = null) {
         qa = qaMode;
@@ -125,6 +126,12 @@ internal sealed class ToolboxWindow : Window {
         if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || !(uri.Scheme == "http" || uri.Scheme == "https")) return false;
         return new[] { "zykj.org", "zyai.cc", "linspirer.com", "aliyuncs.com" }.Any(h => uri.Host.Equals(h, StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith("." + h, StringComparison.OrdinalIgnoreCase));
     }
+    internal static bool IsJointExam(string value) {
+        Uri uri;
+        return Uri.TryCreate(value, UriKind.Absolute, out uri) && uri.Scheme == "https" &&
+            new[] { "m.dongni100.com", "m.nicezhuanye.com", "school.nicezhuanye.com" }.Contains(uri.Host, StringComparer.OrdinalIgnoreCase) && uri.IsDefaultPort && uri.UserInfo.Length == 0;
+    }
+    internal static bool IsGuestNavigation(string value) { return IsRemote(value) || IsJointExam(value); }
     static void OpenExternal(string value) {
         Uri uri;
         if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || !(uri.Scheme == "http" || uri.Scheme == "https")) return;
@@ -260,26 +267,40 @@ internal sealed class ToolboxWindow : Window {
         var key = Text(args, "session"); if (!saves.ContainsKey(key)) throw new Exception("保存会话无效"); return saves[key];
     }
     async Task OpenGuest(Dictionary<string, object> args) {
-        var url = Text(args, "url"); if (!IsRemote(url)) throw new Exception("嵌入地址不属于已知服务");
+        var url = Text(args, "url"); if (!IsGuestNavigation(url)) throw new Exception("嵌入地址不属于已知服务");
+        var jointExam = IsJointExam(url);
         CloseGuest(); guestId = Text(args, "id"); var id = guestId;
         var view = new WebView2(); guest = view;
         guestLayer.Children.Add(view); guestLayer.IsHitTestVisible = true; ResizeGuest(args);
         await view.EnsureCoreWebView2Async(environment);
         if (closing || guest != view || guestId != id) return;
+        RaiseGuest();
         view.CoreWebView2.Settings.IsWebMessageEnabled = false;
         view.CoreWebView2.Settings.AreHostObjectsAllowed = false;
         view.CoreWebView2.Settings.IsStatusBarEnabled = false;
         view.CoreWebView2.Settings.IsPasswordAutosaveEnabled = false;
         view.CoreWebView2.Settings.AreDevToolsEnabled = false;
-        ConfigureExternal(view.CoreWebView2);
+        // The SSO site uses its own first-party cookie jar and browser networking.
+        // Never route its requests through the school's CORS adapter or inject a bridge.
+        if (jointExam) {
+            view.CoreWebView2.NewWindowRequested += (s, e) => {
+                var allowed = IsJointExam(e.Uri); e.Handled = true;
+                if (allowed && guest == view) view.CoreWebView2.Navigate(e.Uri); else OpenExternal(e.Uri);
+            };
+        }
+        else ConfigureExternal(view.CoreWebView2);
         view.CoreWebView2.NavigationCompleted += (s, e) => {
             if (guest != view) return;
             guestLoaded = e.IsSuccess && e.HttpStatusCode < 400;
             guestError = !e.IsSuccess ? "官方页面加载失败（" + e.WebErrorStatus + "），请重试" : e.HttpStatusCode >= 400 ? "官方页面返回 HTTP " + e.HttpStatusCode + "，请重试" : "";
+            RaiseGuest();
         };
-        view.CoreWebView2.NavigationStarting += (s, e) => { if (!IsRemote(e.Uri) && e.Uri != "about:blank") { e.Cancel = true; OpenExternal(e.Uri); } };
+        view.CoreWebView2.NavigationStarting += (s, e) => {
+            var allowed = (jointExam ? IsJointExam(e.Uri) : IsRemote(e.Uri)) || e.Uri == "about:blank";
+            if (!allowed) { e.Cancel = true; OpenExternal(e.Uri); }
+        };
         var script = Text(args, "script"); if (script.Length > 16000) throw new Exception("嵌入脚本过长");
-        if (script.Length > 0) await view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
+        if (!jointExam && script.Length > 0) await view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
         if (!closing && guest == view && guestId == id) view.CoreWebView2.Navigate(url);
     }
     void ResizeGuest(Dictionary<string, object> args) {
@@ -287,6 +308,13 @@ internal sealed class ToolboxWindow : Window {
         double scale = Number(args, "scale"); if (scale <= 0) scale = 1;
         Canvas.SetLeft(guest, Math.Max(0, Number(args, "x") * scale)); Canvas.SetTop(guest, Math.Max(0, Number(args, "y") * scale));
         guest.Width = Math.Max(1, Number(args, "width") * scale); guest.Height = Math.Max(1, Number(args, "height") * scale);
+        RaiseGuest();
+    }
+    void RaiseGuest() {
+        if (closing || guest == null || guest.Handle == IntPtr.Zero) return;
+        // Both WPF WebView2 controls are sibling HWNDs. Canvas order/ZIndex cannot
+        // lift the newer guest above the main HWND; explicitly order child windows.
+        SetWindowPos(guest.Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0013); // NOSIZE | NOMOVE | NOACTIVATE
     }
     void CloseGuest() {
         guestId = null; guestLoaded = false; guestError = ""; if (guest == null) return;
@@ -297,6 +325,11 @@ internal sealed class ToolboxWindow : Window {
         try {
             if (!AllowedTemplate("page_router.bin") || AllowedTemplate("../bridge.js") || AllowedTemplate("PAGE_ROUTER.bin")) throw new Exception("模板白名单失败");
             if (!IsRemote("https://sxz.api.zykj.org/api") || IsRemote("https://zykj.org.evil.test/") || IsRemote("file:///etc/passwd") || !IsLocal("https://toolbox.local/index.html") || IsLocal("https://toolbox.local.evil.test/")) throw new Exception("域名边界失败");
+            if (!IsGuestNavigation("https://m.dongni100.com/auth/jwt?appId=test&token=test") || IsRemote("https://m.dongni100.com/api")) throw new Exception("联考页面与请求权限未分离");
+            foreach (var host in new[] { "m.nicezhuanye.com", "school.nicezhuanye.com" })
+                if (!IsJointExam("https://" + host + "/login/dongniLogin.html") || IsRemote("https://" + host + "/api") || IsJointExam("https://" + host + ".evil.test/") || IsJointExam("http://" + host + "/")) throw new Exception("联考后续跳转策略失败");
+            foreach (var invalid in new[] { "http://m.dongni100.com/auth/jwt", "https://m.dongni100.com.evil.test/", "https://user@m.dongni100.com/", "https://m.dongni100.com:8443/", "https://other.dongni100.com/" })
+                if (IsGuestNavigation(invalid)) throw new Exception("联考页面域名边界失败");
             if (!ValidDevUrl("http://127.0.0.1:5174/") || ValidDevUrl("http://127.0.0.1.evil.test:5174/") ||
                 ValidDevUrl("https://127.0.0.1:5174/") || ValidDevUrl("http://user@127.0.0.1:5174/") || ValidDevUrl("http://127.0.0.1:5174/remote")) throw new Exception("开发地址边界失败");
             var path = Path.Combine(Path.GetTempPath(), "zytb-test-" + Guid.NewGuid().ToString("N") + ".bin");

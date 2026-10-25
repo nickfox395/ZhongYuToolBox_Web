@@ -12,7 +12,8 @@ export const resourceSections = [
 ] as const
 export const assessmentSections = [
   { key: 'exam', label: '作业', path: '/exam', title: '作业与测评', description: '查看作业、题目分析，自动识别本人错题。', icon: 'EditPen' },
-  { key: 'mistake', label: '错题本', path: '/mistake', title: '官方错题本', description: '按科目整理错题，导出题目在前、答案在后的打印 PDF。', icon: 'Notebook' }
+  { key: 'mistake', label: '错题本', path: '/mistake', title: '官方错题本', description: '按科目整理错题，导出题目在前、答案在后的打印 PDF。', icon: 'Notebook' },
+  { key: 'joint-exam', label: '联考', path: '/joint-exam', title: '网阅联考', description: '使用当前中育账号进入学校开通的网阅联考。', icon: 'School' }
 ] as const
 export const personalTools = [
   { label: '图库', description: '图片与回收站', path: '/picture', icon: 'Picture', section: '工具' },
@@ -27,7 +28,7 @@ export const personalTools = [
 export function mobileGroupForPath(path: string): MobileGroup {
   const root = '/' + path.split(/[/?#]/).filter(Boolean)[0]
   if (['/resources', '/note', '/column', '/lesson', '/course'].includes(root)) return 'resources'
-  if (['/assessment', '/exam', '/mistake'].includes(root)) return 'assessment'
+  if (['/assessment', '/exam', '/mistake', '/joint-exam'].includes(root)) return 'assessment'
   if (['/questions', '/quora'].includes(root)) return 'questions'
   return 'me'
 }

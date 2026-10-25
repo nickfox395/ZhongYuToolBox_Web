@@ -39,6 +39,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/quora/:sessionId/board-view', name: 'quora-board-view', component: () => import('@/views/QuoraBoardView.vue'), meta: { title: '随身答画板', hideLayoutHeader: true } },
   { path: '/quora/:sessionId/board', name: 'quora-board', component: () => import('@/views/BoardView.vue'), meta: { title: '画板回复', hideLayoutHeader: true } },
   { path: '/exam', name: 'exam', component: () => import('@/views/ExamView.vue'), meta: { title: '新测评', keepAlive: true } },
+  { path: '/joint-exam', name: 'joint-exam', component: () => import('@/views/JointExamView.vue'), meta: { title: '网阅联考', hideLayoutHeader: true } },
   { path: '/exam/:taskId', name: 'exam-questions', component: () => import('@/views/ExamQuestionsView.vue'), meta: { title: '试题详情', hideLayoutHeader: true, keepAlive: true } },
   { path: '/exam/:taskId/overview', name: 'exam-overview', component: () => import('@/views/ExamOverviewView.vue'), meta: { title: '考试概览', hideLayoutHeader: true, keepAlive: true } },
   { path: '/exam/:taskId/analysis', name: 'exam-analysis', component: () => import('@/views/ExamAnalysisView.vue'), meta: { title: '题目分析', hideLayoutHeader: true, keepAlive: true } },
@@ -95,7 +96,7 @@ router.beforeEach((to) => {
   const auth = useAuthStore()
   const publicPages = ['/login', '/about', '/donate', '/apps', ...(IS_MOBILE ? ['/resources', '/assessment', '/questions', '/me'] : [])]
   if (IS_MOBILE && auth.isLoggedIn && ['/resources', '/assessment', '/questions'].includes(to.path)) {
-    const sections: Record<string, string> = to.path === '/resources' ? { note: '/note', column: '/column', lesson: '/lesson' } : { exam: '/exam', mistake: '/mistake' }
+    const sections: Record<string, string> = to.path === '/resources' ? { note: '/note', column: '/column', lesson: '/lesson' } : { exam: '/exam', mistake: '/mistake', 'joint-exam': '/joint-exam' }
     return { path: to.path === '/questions' ? '/quora' : sections[String(to.query.section)] || (to.path === '/resources' ? '/note' : '/exam') }
   }
   if (!publicPages.includes(to.path) && !auth.isLoggedIn) {

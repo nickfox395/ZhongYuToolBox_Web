@@ -87,7 +87,17 @@ public final class MainActivity extends Activity {
                 if(host.equals(suffix)||host.endsWith("."+suffix))return uri.getPort()==-1||uri.getPort()==80||uri.getPort()==443||("linspirer.com".equals(suffix)&&uri.getPort()==883);
         }catch(Exception ignored){} return false;
     }
+    static boolean jointExamAllowed(String value) {
+        try {
+            Uri uri=Uri.parse(value);
+            return "https".equals(uri.getScheme()) && uri.getHost()!=null &&
+                Arrays.asList("m.dongni100.com","m.nicezhuanye.com","school.nicezhuanye.com").contains(uri.getHost().toLowerCase(Locale.ROOT)) &&
+                uri.getUserInfo()==null && (uri.getPort()==-1||uri.getPort()==443);
+        }catch(Exception ignored){} return false;
+    }
+    static boolean guestAllowed(String value) { return remoteAllowed(value)||jointExamAllowed(value); }
     private WebView createWebView(boolean privileged,String allowedOrigin,String bootstrap) {
+        final boolean jointExam=!privileged&&jointExamAllowed(allowedOrigin);
         WebView view=new WebView(this); WebSettings settings=view.getSettings();
         settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(true);
@@ -97,10 +107,10 @@ public final class MainActivity extends Activity {
         final WebViewAssetLoader loader=new WebViewAssetLoader.Builder()
             .addPathHandler("/assets/",new WebViewAssetLoader.AssetsPathHandler(this))
             .addPathHandler("/native-response/",path -> cachedResponse(path)).build();
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+        if (!jointExam && !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             Toast.makeText(this,"请更新 Android System WebView 或 Chrome 后使用",Toast.LENGTH_LONG).show(); finish(); return view;
         }
-        WebViewCompat.addWebMessageListener(view,"ZyAndroid",Collections.singleton(allowedOrigin),(web,message,origin,isMainFrame,reply) -> {
+        if(!jointExam) WebViewCompat.addWebMessageListener(view,"ZyAndroid",Collections.singleton(allowedOrigin),(web,message,origin,isMainFrame,reply) -> {
             if(!isMainFrame||!allowedOrigin.equals(origin.toString())||closing)return;
             try{
                 JSONObject body=new JSONObject(message.getData()); int id=body.getInt("id");
@@ -115,10 +125,12 @@ public final class MainActivity extends Activity {
             }catch(Exception error){ try {int id=new JSONObject(message.getData()).optInt("id");reply(reply,id,null,error.getMessage());}catch(Exception ignored){} }
         });
         String script=bridge+"\n"+bootstrap;
-        if(!privileged&&WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
+        if(!jointExam&&!privileged&&WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))
             WebViewCompat.addDocumentStartJavaScript(view,script,Collections.singleton(allowedOrigin));
         view.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView web,WebResourceRequest request) {
+                // SSO cookies/redirects must stay in the browser; no Toolbox network bridge.
+                if(jointExam)return null;
                 WebResourceResponse local=loader.shouldInterceptRequest(request.getUrl()); if(local!=null)return local;
                 if(!request.getMethod().equals("GET")||!remoteAllowed(request.getUrl().toString()))return null;
                 try {
@@ -140,7 +152,7 @@ public final class MainActivity extends Activity {
                 String url=request.getUrl().toString();
                 if(!request.isForMainFrame())return false;
                 if(privileged&&url.startsWith(ORIGIN+"/assets/"))return false;
-                if(!privileged&&remoteAllowed(url))return false;
+                if(!privileged&&(jointExam?jointExamAllowed(url):remoteAllowed(url)))return false;
                 openExternal(url); return true;
             }
             @Override public void onPageStarted(WebView web,String url,android.graphics.Bitmap icon) { if(!privileged){guestLoaded=false;guestError="";} }
@@ -160,7 +172,7 @@ public final class MainActivity extends Activity {
                 try{startActivityForResult(intent,PICK_FILES);}catch(Exception error){fileCallback.onReceiveValue(null);fileCallback=null;Toast.makeText(MainActivity.this,"没有可用的系统文件选择器",Toast.LENGTH_LONG).show();}return true;
             }
             @Override public boolean onCreateWindow(WebView web,boolean dialog,boolean gesture,android.os.Message result){
-                WebView popup=new WebView(MainActivity.this);popup.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView ignored,String url){openExternal(url);popup.destroy();return true;}});
+                WebView popup=new WebView(MainActivity.this);popup.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView ignored,String url){if(jointExam&&jointExamAllowed(url)&&web==guest)web.loadUrl(url);else openExternal(url);popup.destroy();return true;}});
                 ((WebView.WebViewTransport)result.obj).setWebView(popup);result.sendToTarget();return true;
             }
         });
@@ -239,7 +251,7 @@ public final class MainActivity extends Activity {
             case "setThemeDark":boolean dark=args.optBoolean("dark");int colour=Color.parseColor(dark?"#1C191F":"#F0EEE9");root.setBackgroundColor(colour);main.setBackgroundColor(colour);getWindow().setStatusBarColor(colour);getWindow().setNavigationBarColor(colour);getWindow().getDecorView().setSystemUiVisibility(dark?0:View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);break;
             case "openExternal":openExternal(args.optString("url"));break;
             case "openEmbedded":
-                String url=args.getString("url");if(!remoteAllowed(url))throw new IOException("不支持的内嵌页面地址");
+                String url=args.getString("url");if(!guestAllowed(url))throw new IOException("不支持的内嵌页面地址");
                 closeGuest();guestId=args.getString("id");guestLoaded=false;guestError="";
                 Uri parsed=Uri.parse(url);String origin=parsed.getScheme()+"://"+parsed.getAuthority();
                 guest=createWebView(false,origin,args.optString("script"));root.addView(guest);resizeGuest(args);guest.loadUrl(url);break;

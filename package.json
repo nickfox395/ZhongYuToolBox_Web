@@ -1,6 +1,6 @@
 {
   "name": "zhongyu-toolbox-rev",
-  "version": "1.1.15-aoki",
+  "version": "1.1.16-aoki",
   "private": true,
   "author": "Loshop; co-author: aoki",
   "description": "ZhongYuToolBox aoki Windows WebView2, Android and iOS WKWebView editions, themes, local image/PDF conversion",
@@ -32,7 +32,8 @@
     "test:ios": "node scripts/test-ios-bridge.mjs && node scripts/test-import-files.mjs && node scripts/test-ios-oss.mjs && node scripts/test-ios-editions.mjs && node scripts/test-ios-native.mjs",
     "test:update": "node scripts/test-update.mjs",
     "postinstall": "patch-package",
-    "test:login": "node scripts/test-remember-login.mjs && node scripts/test-auth-session.mjs"
+    "test:login": "node scripts/test-remember-login.mjs && node scripts/test-auth-session.mjs",
+    "test:joint-exam": "node scripts/test-joint-exam.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

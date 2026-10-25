@@ -17,7 +17,9 @@
 
 [Windows / Android 最新正式版](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/latest) · [开发中的三端源码](https://github.com/nickfox395/ZhongYuToolBox_Web/tree/feature/ios-liquid-glass-1.1.9) · [原作者项目](https://github.com/Loshop-Studio/ZhongYuToolBox_Web)
 
-当前 Windows / Android 正式版为 **1.1.15-aoki**；iOS 独立发布 **1.1.15 Beta 3 内测**。本次修复退出登录时的旧请求恢复会话，以及 iOS 相册选择、PDF 上传文件引用和正文读取；三端云笔记上传进度统一显示一位小数。保留云笔记高清矢量 PDF、当前页 SVG 与全部页面 SVG（ZIP）导出。Windows 提供安装程序和便携包，Android 提供 APK；iPhone / iPad 的未签名 IPA 仅放在 [iOS 1.1.15 Beta 3 内测页](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta3)，正式版附件不含 IPA。
+当前 Windows / Android 正式版为 **1.1.16-aoki**；iOS 独立发布 **1.1.16 Beta 1 内测**。新增网阅联考：登录中育后，从 Windows 侧栏「网阅联考」或移动端「测评 → 联考」进入，按学校开通状态获取当前账号的官方登录入口，支持重新获取及在浏览器中打开。修复 Windows 联考网页被工具箱主窗口遮住的问题。Windows 登录与内嵌显示已由实际用户验证；Android / iOS 的真实学校账号登录仍待真机验证。保留既有云笔记、错题本、矢量导出与作者统计功能。
+
+Windows 提供安装程序和便携包，Android 提供 APK；iPhone / iPad 的未签名 IPA 放在 [iOS 1.1.16 Beta 1 内测页](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.16-ios-beta1)，正式版附件不含 IPA。
 
 | 平台 | 下载文件 | 安装方式 |
 | --- | --- | --- |

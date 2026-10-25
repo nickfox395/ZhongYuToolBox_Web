@@ -33,6 +33,7 @@ export const MENU_ITEMS: MenuItem[] = [
   { index: '/picture', title: '图库', icon: Picture },
   { index: '/note', title: '云笔记', icon: Document },
   { index: '/exam', title: '新测评', icon: EditPen },
+  { index: '/joint-exam', title: '网阅联考', icon: School },
   { index: '/column', title: '在线专栏', icon: Monitor },
   { index: '/course', title: '选课', icon: School },
   { index: '/mistake', title: '错题本', icon: Notebook },
