@@ -8,9 +8,10 @@
  */
 import { reactive, ref } from 'vue'
 import {
+  DEFAULT_CJK_FONT,
   DEFAULT_CUSTOM_BACKGROUND,
-  DEFAULT_CUSTOM_FONT,
   DEFAULT_CUSTOM_TEXT,
+  DEFAULT_LATIN_FONT,
   buildCustomPalette,
   contrastRatio,
   fontCssStack,
@@ -22,14 +23,18 @@ export const CUSTOM_THEME_STORAGE_KEY = 'aoki-custom-theme-v1'
 
 export interface CustomThemeSettings {
   enabled: boolean
-  fontFamily: string
+  /** 英文 / Latin 字符优先使用的字体 */
+  latinFont: string
+  /** 中文 / CJK 字符优先使用的字体 */
+  cjkFont: string
   background: string
   text: string
 }
 
 export const DEFAULT_CUSTOM_THEME: Readonly<CustomThemeSettings> = Object.freeze({
   enabled: false,
-  fontFamily: DEFAULT_CUSTOM_FONT,
+  latinFont: DEFAULT_LATIN_FONT,
+  cjkFont: DEFAULT_CJK_FONT,
   background: DEFAULT_CUSTOM_BACKGROUND,
   text: DEFAULT_CUSTOM_TEXT
 })
@@ -102,7 +107,7 @@ export function applyCustomTheme() {
     '--zytb-primary-light-8': palette.primaryLight8,
     '--zytb-primary-dark-2': palette.primaryDark2,
     '--zytb-mask': palette.mask,
-    '--zytb-font': fontCssStack(customTheme.fontFamily),
+    '--zytb-font': fontCssStack(customTheme.latinFont, customTheme.cjkFont),
     '--zytb-scheme': palette.scheme
   }
   for (const name of CUSTOM_PROPERTIES) root.style.setProperty(name, values[name])
@@ -113,9 +118,10 @@ export function applyCustomTheme() {
 function saveCustomTheme() {
   try {
     localStorage.setItem(CUSTOM_THEME_STORAGE_KEY, JSON.stringify({
-      version: 1,
+      version: 2,
       enabled: customTheme.enabled,
-      fontFamily: customTheme.fontFamily,
+      latinFont: customTheme.latinFont,
+      cjkFont: customTheme.cjkFont,
       background: customTheme.background,
       text: customTheme.text
     }))
@@ -138,7 +144,10 @@ function loadCustomTheme() {
     const saved = JSON.parse(raw)
     if (!saved || typeof saved !== 'object') return
     customTheme.enabled = saved.enabled === true
-    customTheme.fontFamily = sanitizeFontFamily(saved.fontFamily)
+    // 兼容旧版单字体设置：同一个字体同时作为中英文字体。
+    const legacyFont = typeof saved.fontFamily === 'string' ? sanitizeFontFamily(saved.fontFamily) : ''
+    customTheme.latinFont = saved.latinFont ? sanitizeFontFamily(saved.latinFont) : (legacyFont || DEFAULT_LATIN_FONT)
+    customTheme.cjkFont = saved.cjkFont ? sanitizeFontFamily(saved.cjkFont) : (legacyFont || DEFAULT_CJK_FONT)
     customTheme.background = normalizeHexColor(saved.background) ?? DEFAULT_CUSTOM_BACKGROUND
     customTheme.text = normalizeHexColor(saved.text) ?? DEFAULT_CUSTOM_TEXT
     hasStoredCustomTheme.value = true
@@ -167,10 +176,17 @@ export function setCustomTheme(patch: Partial<CustomThemeSettings>) {
     customTheme.enabled = Boolean(patch.enabled)
     changed = true
   }
-  if (patch.fontFamily !== undefined) {
-    const next = sanitizeFontFamily(patch.fontFamily)
-    if (next !== customTheme.fontFamily) {
-      customTheme.fontFamily = next
+  if (patch.latinFont !== undefined) {
+    const next = sanitizeFontFamily(patch.latinFont)
+    if (next !== customTheme.latinFont) {
+      customTheme.latinFont = next
+      changed = true
+    }
+  }
+  if (patch.cjkFont !== undefined) {
+    const next = sanitizeFontFamily(patch.cjkFont)
+    if (next !== customTheme.cjkFont) {
+      customTheme.cjkFont = next
       changed = true
     }
   }

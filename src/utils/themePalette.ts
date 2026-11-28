@@ -46,9 +46,13 @@ export interface CustomPalette {
 
 export const DEFAULT_CUSTOM_BACKGROUND = '#f0eee9'
 export const DEFAULT_CUSTOM_TEXT = '#29242d'
-export const DEFAULT_CUSTOM_FONT = 'Smiley Sans'
+/** 英文（Latin）与中文（CJK）默认都使用内置得意黑，保持与内置主题一致。 */
+export const DEFAULT_LATIN_FONT = 'Smiley Sans'
+export const DEFAULT_CJK_FONT = 'Smiley Sans'
+/** 兼容旧设置 / 旧测试的单字体默认值。 */
+export const DEFAULT_CUSTOM_FONT = DEFAULT_LATIN_FONT
 /** 与 Windows 版内置字体栈保持一致的兜底字体 */
-export const FONT_FALLBACK_STACK = '"Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif'
+export const FONT_FALLBACK_STACK = '"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif'
 
 const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 const GENERIC_FAMILIES = new Set([
@@ -157,12 +161,23 @@ export function sanitizeFontFamily(value: unknown): string {
   return cleaned || DEFAULT_CUSTOM_FONT
 }
 
-/** 生成可直接写入 --el-font-family 的字体栈。 */
-export function fontCssStack(value: unknown): string {
-  const family = sanitizeFontFamily(value)
-  if (GENERIC_FAMILIES.has(family.toLowerCase())) return `${family}, ${FONT_FALLBACK_STACK}`
-  const escaped = family.replace(/"/g, '')
-  return `"${escaped}", ${FONT_FALLBACK_STACK}`
+/**
+ * 生成可直接写入 --el-font-family 的字体栈。
+ * 英文字体在前、中文字体在后：浏览器按字符逐个回退，Latin 字符命中英文
+ * 字体，中文字符回退到中文字体；两者相同则只输出一次。
+ */
+export function fontCssStack(latin: unknown, cjk: unknown = latin): string {
+  const latinName = sanitizeFontFamily(latin)
+  const cjkName = sanitizeFontFamily(cjk)
+  const parts: string[] = []
+  const push = (name: string) => {
+    const key = name.toLowerCase()
+    if (parts.some(part => part.replace(/"/g, '').toLowerCase() === key)) return
+    parts.push(GENERIC_FAMILIES.has(key) ? name : `"${name.replace(/"/g, '')}"`)
+  }
+  push(latinName)
+  push(cjkName)
+  return `${parts.join(', ')}, ${FONT_FALLBACK_STACK}`
 }
 
 /** 供界面展示的对比度等级。 */

@@ -1,7 +1,7 @@
 <template>
   <div class="theme-page">
     <el-alert type="info" :closable="false" show-icon class="mb">
-      仅影响本机界面：字体优先从系统已安装字体读取，背景与文字颜色可任意选择。修改立即生效并自动保存，不会同步到账号或其他设备。
+      仅影响本机界面：中文字体与英文字体可分别从系统已安装字体中选择，背景与文字颜色可任意选择。修改立即生效并自动保存，不会同步到账号或其他设备。
     </el-alert>
 
     <el-card class="block">
@@ -19,37 +19,62 @@
 
     <el-card class="block" header="界面字体">
       <el-form label-position="top">
-        <el-form-item label="字体（已安装字体，可直接输入名称）">
-          <div class="font-select-row">
+        <div class="font-grid">
+          <el-form-item label="英文字体（Latin）">
             <el-select
-              v-model="fontFamily"
+              v-model="latinFont"
               class="font-select"
               filterable
               allow-create
               default-first-option
               :reserve-keyword="false"
               :loading="fontsLoading"
-              placeholder="搜索或输入字体名称，例如 微软雅黑"
+              placeholder="搜索或输入英文字体，例如 Segoe UI"
             >
               <el-option v-for="option in fontOptions" :key="option.value" :label="option.label" :value="option.value">
                 <span>{{ option.label }}</span>
                 <span v-if="option.note" class="option-note">{{ option.note }}</span>
               </el-option>
             </el-select>
-            <el-button :icon="Refresh" :loading="fontsLoading" @click="refreshFonts">刷新字体列表</el-button>
-          </div>
-        </el-form-item>
+          </el-form-item>
+          <el-form-item label="中文字体（中文）">
+            <el-select
+              v-model="cjkFont"
+              class="font-select"
+              filterable
+              allow-create
+              default-first-option
+              :reserve-keyword="false"
+              :loading="fontsLoading"
+              placeholder="搜索或输入中文字体，例如 微软雅黑"
+            >
+              <el-option v-for="option in fontOptions" :key="option.value" :label="option.label" :value="option.value">
+                <span>{{ option.label }}</span>
+                <span v-if="option.note" class="option-note">{{ option.note }}</span>
+              </el-option>
+            </el-select>
+          </el-form-item>
+        </div>
       </el-form>
       <div class="hint">
         <span>{{ fontStatusText }}</span>
-        <el-button link type="primary" @click="refreshFonts">重新读取</el-button>
+        <el-button :icon="Refresh" :loading="fontsLoading" @click="refreshFonts">刷新字体列表</el-button>
       </div>
-      <div class="font-preview" :style="{ fontFamily: previewFontStack }">
-        <span class="preview-label">字体预览</span>
-        <p class="preview-title">中育工具箱 · Aa</p>
-        <p class="preview-text">你努力学习的样子真好看。0123456789 · ABCDEFG</p>
+      <div class="font-preview">
+        <div class="preview-row">
+          <span class="preview-label">英文预览</span>
+          <p class="preview-title" :style="{ fontFamily: previewFontStack }">Aa Bb Cc · The quick brown fox 0123456789</p>
+        </div>
+        <div class="preview-row">
+          <span class="preview-label">中文预览</span>
+          <p class="preview-title" :style="{ fontFamily: previewFontStack }">中育工具箱 · 你努力学习的样子真好看</p>
+        </div>
+        <div class="preview-row">
+          <span class="preview-label">中英混排</span>
+          <p class="preview-text" :style="{ fontFamily: previewFontStack }">中育工具箱 ZhongYu ToolBox 1.1.16</p>
+        </div>
       </div>
-      <p class="muted tip">若所选字体在当前系统未安装，会自动回退到微软雅黑等系统字体，不影响功能使用。</p>
+      <p class="muted tip">英文字体负责 Latin 字符，中文字体负责汉字；某个字体缺少字符时会自动回退到系统字体，不影响功能使用。</p>
     </el-card>
 
     <el-card class="block" header="背景与文字颜色">
@@ -130,7 +155,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, RefreshLeft } from '@element-plus/icons-vue'
 import {
-  DEFAULT_CUSTOM_FONT,
+  DEFAULT_CJK_FONT,
+  DEFAULT_LATIN_FONT,
   contrastGrade,
   fontCssStack,
   normalizeHexColor
@@ -168,22 +194,27 @@ const PRESETS = [
 const contrast = computed(() => customThemeContrast())
 const contrastText = computed(() => contrast.value.toFixed(2) + ':1')
 const contrastTagType = computed(() => contrast.value >= 4.5 ? 'success' : contrast.value >= 3 ? 'warning' : 'danger')
-const previewFontStack = computed(() => fontCssStack(customTheme.fontFamily))
+const previewFontStack = computed(() => fontCssStack(customTheme.latinFont, customTheme.cjkFont))
 
 const fontOptions = computed(() => {
   const options: Array<{ value: string; label: string; note?: string }> = [
-    { value: DEFAULT_CUSTOM_FONT, label: DEFAULT_CUSTOM_FONT, note: '内置' }
+    { value: DEFAULT_LATIN_FONT, label: DEFAULT_LATIN_FONT, note: '内置' }
   ]
-  const seen = new Set([DEFAULT_CUSTOM_FONT.toLowerCase()])
+  const seen = new Set([DEFAULT_LATIN_FONT.toLowerCase(), DEFAULT_CJK_FONT.toLowerCase()])
+  if (DEFAULT_CJK_FONT.toLowerCase() !== DEFAULT_LATIN_FONT.toLowerCase()) {
+    options.push({ value: DEFAULT_CJK_FONT, label: DEFAULT_CJK_FONT, note: '内置' })
+  }
   for (const font of installedFonts.value) {
     const key = font.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
     options.push({ value: font, label: font })
   }
-  const current = customTheme.fontFamily
-  if (current && !seen.has(current.toLowerCase())) {
-    options.push({ value: current, label: current, note: '当前' })
+  for (const current of [customTheme.latinFont, customTheme.cjkFont]) {
+    if (current && !seen.has(current.toLowerCase())) {
+      seen.add(current.toLowerCase())
+      options.push({ value: current, label: current, note: '当前' })
+    }
   }
   return options
 })
@@ -192,8 +223,8 @@ const fontStatusText = computed(() => {
   if (fontsLoading.value) return '正在读取系统已安装字体…'
   const count = installedFonts.value.length
   const suffix = fontsError.value ? '（' + fontsError.value + '）' : ''
-  if (fontSource.value === 'native') return '已从 Windows 读取 ' + count + ' 个已安装字体，可在上方搜索或直接输入其他字体。' + suffix
-  if (fontSource.value === 'browser') return '已读取 ' + count + ' 个本机字体，可直接搜索选择。' + suffix
+  if (fontSource.value === 'native') return '已从 Windows 读取 ' + count + ' 个已安装字体，可分别设置中文与英文字体。' + suffix
+  if (fontSource.value === 'browser') return '已读取 ' + count + ' 个本机字体，可分别搜索选择中文与英文字体。' + suffix
   if (fontSource.value === 'detected') return '已检测到 ' + count + ' 个常用字体；未列出的字体可直接输入名称。' + suffix
   return '未能自动读取字体列表，请直接输入已安装字体的名称（如 微软雅黑）。' + suffix
 })
@@ -204,9 +235,14 @@ function updateTheme(patch: Parameters<typeof setCustomTheme>[0]) {
   setCustomTheme(patch)
 }
 
-const fontFamily = computed({
-  get: () => customTheme.fontFamily,
-  set: (value: string) => updateTheme({ fontFamily: value })
+const latinFont = computed({
+  get: () => customTheme.latinFont,
+  set: (value: string) => updateTheme({ latinFont: value })
+})
+
+const cjkFont = computed({
+  get: () => customTheme.cjkFont,
+  set: (value: string) => updateTheme({ cjkFont: value })
 })
 
 const background = computed({
@@ -309,14 +345,13 @@ onMounted(() => {
   line-height: 1.7;
   margin: 6px 0 0;
 }
-.font-select-row {
-  display: flex;
-  gap: 10px;
-  width: 100%;
+.font-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
 }
 .font-select {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
 }
 .option-note {
   float: right;
@@ -340,23 +375,30 @@ onMounted(() => {
   background: var(--canvas);
   padding: 20px 24px;
 }
+.preview-row + .preview-row {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
 .preview-label {
   font-size: 12px;
   color: var(--muted);
   letter-spacing: 0.08em;
 }
 .preview-title {
-  margin: 8px 0 6px;
-  font-size: 30px;
-  line-height: 1.3;
+  margin: 6px 0 0;
+  font-size: 24px;
+  line-height: 1.4;
   font-weight: 500;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 .preview-text {
-  margin: 0;
+  margin: 6px 0 0;
   font-size: 16px;
   color: var(--ink);
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 .tip {
   margin-top: 12px;
@@ -497,9 +539,8 @@ onMounted(() => {
   .color-grid {
     grid-template-columns: 1fr;
   }
-  .font-select-row {
-    flex-direction: column;
-    align-items: stretch;
+  .font-grid {
+    grid-template-columns: 1fr;
   }
   .toggle-row {
     align-items: flex-start;
