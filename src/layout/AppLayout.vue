@@ -18,6 +18,7 @@
               <el-dropdown-item v-if="isWindowsEdition" divided command="theme-light">浅色外观 {{ themeMode === 'light' ? '✓' : '' }}</el-dropdown-item>
               <el-dropdown-item v-if="isWindowsEdition" command="theme-dark">深色外观 {{ themeMode === 'dark' ? '✓' : '' }}</el-dropdown-item>
               <el-dropdown-item v-if="isWindowsEdition" command="theme-system">跟随系统 {{ themeMode === 'system' ? '✓' : '' }}</el-dropdown-item>
+              <el-dropdown-item v-if="isWindowsEdition" :icon="Brush" divided command="theme-custom">自定义主题</el-dropdown-item>
               <el-dropdown-item :icon="SwitchButton" command="logout">退出登录</el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -47,6 +48,7 @@
           </el-icon></el-button>
           <span class="header-title">中育工具箱</span>
           <div class="header-right">
+            <el-button v-if="isWindowsEdition" text :icon="Brush" class="theme-custom-btn" aria-label="自定义主题" title="自定义主题" @click="router.push('/theme')" />
             <el-select v-if="isWindowsEdition" v-model="themeMode" aria-label="外观模式" class="theme-select" @change="setThemeMode">
               <el-option label="浅色" value="light" />
               <el-option label="深色" value="dark" />
@@ -113,7 +115,8 @@ import {
   CaretTop,
   User,
   More,
-  SwitchButton
+  SwitchButton,
+  Brush
 } from '@element-plus/icons-vue'
 import SideMenu from './SideMenu.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -134,7 +137,8 @@ const baseUrl = import.meta.env.BASE_URL
 const descriptions: Record<string, string> = {
   '/login': '管理账号，快速进入你的学习资源。', '/note': '浏览笔记与文件夹，将 PDF 整理到云端。',
   '/exam': '查看测评任务、题目与分析。', '/donate': '支持原作者，帮助工具箱持续维护。',
-  '/about': '使用说明、项目致谢与本版本的贡献者。', '/apps': '从学校官方服务下载 Android 学生应用。'
+  '/about': '使用说明、项目致谢与本版本的贡献者。', '/apps': '从学校官方服务下载 Android 学生应用。',
+  '/theme': '选择已安装字体，调整背景与文字颜色，打造自己的界面。'
 }
 const currentDescription = computed(() => descriptions[route.path] || '在一个工作空间中管理你的学习资源。')
 
@@ -176,6 +180,7 @@ function goLogin() {
   router.push('/login')
 }
 function onMobileCommand(cmd: string) {
+  if (cmd === 'theme-custom') { router.push('/theme'); return }
   if (cmd.startsWith('theme-')) { setThemeMode(cmd.slice(6) as 'light' | 'dark' | 'system'); return }
   if (cmd === 'user') {
     router.push('/login')

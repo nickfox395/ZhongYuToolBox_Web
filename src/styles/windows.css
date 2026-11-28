@@ -157,3 +157,67 @@
 
 #app .windows-ui .theme-select { width: 132px; }
 #app .windows-ui .theme-select .el-select__wrapper { min-height: 36px; font-size: 14px; }
+#app .windows-ui .theme-custom-btn { margin-right: 2px; }
+
+/* ===== 自定义主题（Windows「自定义主题」页面） =====
+   页面把 --zytb-* 写到 <html> 上，这里映射为界面与 Element Plus 的变量。
+   本段必须留在文件末尾，才能覆盖上面的浅色 / 深色定义（暗色规则也在
+   .windows-ui 上重复声明了一次变量，因此选择器保持同等特异度并后置）。 */
+:root.windows-edition.custom-theme,
+:root.windows-edition.custom-theme #app .windows-ui {
+  --canvas: var(--zytb-canvas);
+  --surface: var(--zytb-surface);
+  --surface-soft: var(--zytb-surface-soft);
+  --ink: var(--zytb-ink);
+  --muted: var(--zytb-muted);
+  --line: var(--zytb-line);
+  --accent: var(--zytb-accent);
+  --accent-soft: var(--zytb-accent-soft);
+  --violet: var(--zytb-accent-soft);
+  --el-color-primary: var(--zytb-accent);
+  --el-color-primary-light-3: var(--zytb-primary-light-3);
+  --el-color-primary-light-5: var(--zytb-primary-light-5);
+  --el-color-primary-light-7: var(--zytb-primary-light-7);
+  --el-color-primary-light-8: var(--zytb-primary-light-8);
+  --el-color-primary-light-9: var(--zytb-accent-soft);
+  --el-color-primary-dark-2: var(--zytb-primary-dark-2);
+  --el-text-color-primary: var(--zytb-ink);
+  --el-text-color-regular: var(--zytb-ink);
+  --el-text-color-secondary: var(--zytb-muted);
+  --el-text-color-placeholder: var(--zytb-muted);
+  --el-text-color-disabled: var(--zytb-disabled);
+  --el-bg-color: var(--zytb-surface);
+  --el-bg-color-page: var(--zytb-canvas);
+  --el-bg-color-overlay: var(--zytb-surface);
+  --el-fill-color: var(--zytb-surface-soft);
+  --el-fill-color-light: var(--zytb-surface-soft);
+  --el-fill-color-lighter: var(--zytb-canvas);
+  --el-fill-color-extra-light: var(--zytb-canvas);
+  --el-fill-color-dark: var(--zytb-line-soft);
+  --el-fill-color-darker: var(--zytb-line);
+  --el-fill-color-blank: var(--zytb-surface);
+  --el-border-color: var(--zytb-line);
+  --el-border-color-light: var(--zytb-line);
+  --el-border-color-lighter: var(--zytb-line-soft);
+  --el-border-color-extra-light: var(--zytb-line-soft);
+  --el-border-color-dark: var(--zytb-line-strong);
+  --el-border-color-darker: var(--zytb-line-strong);
+  --el-disabled-bg-color: var(--zytb-surface-soft);
+  --el-disabled-text-color: var(--zytb-disabled);
+  --el-disabled-border-color: var(--zytb-line);
+  --el-mask-color: var(--zytb-mask);
+  --el-font-family: var(--zytb-font);
+  font-family: var(--zytb-font);
+  color-scheme: var(--zytb-scheme);
+}
+:root.windows-edition.custom-theme .mobile-topbar {
+  background: var(--zytb-surface);
+  border-bottom-color: var(--zytb-line);
+}
+:root.windows-edition.custom-theme .mobile-topbar .mb-title {
+  color: var(--zytb-ink);
+}
+:root.windows-edition.custom-theme .mobile-topbar .menu-btn,
+:root.windows-edition.custom-theme .mobile-topbar .el-button {
+  color: var(--zytb-ink);
+}

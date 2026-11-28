@@ -71,3 +71,14 @@ npm run test:windows
 `test:windows` 生成独立 QA 包；运行生成的 exe 加 `--qa` 后在该目录得到 `qa-result.json`、PDF 和画板导出文件。正式包不会包含 QA 页面。浏览器开发服务器下打开 `tests/board-export.html` 可手动重跑导出测试。macOS 云端工作流执行 iOS 原生编译、Swift 检查和模拟器 UI 测试。
 
 未进行真实官方删除、笔记上传、回复发送、选课提交或设备配置操作。核心本地逻辑及已列出的接口契约通过，真实业务和设备差异仍不能标为全部正常。对已通过的实测结果信心高；对未覆盖的线上/真机项目状态未知。
+
+## 2026-11-28 · Windows 自定义主题
+
+新增 Windows 版「自定义主题」：选择系统已安装字体、修改背景色与文字色，立即生效并保存在本机。本轮核查范围与证据如下。
+
+- 纯函数与状态回归：颜色归一化与非法值拒绝、浅色/深色方案推导、WCAG 对比度、字体名 CSS 注入过滤、空字体名回落、CSS 变量落地、字体实际应用、持久化、关闭清理与恢复默认，共 23 条断言写入 [tests/custom-theme-qa.ts](../tests/custom-theme-qa.ts)，随 `npm run test:windows` 打入 QA 页。
+- 原生字体枚举：`native-windows/Program.cs` 新增 `listFonts`（WPF `Fonts.SystemFontFamilies`，按中文 / 英文名称去重排序），构建脚本执行 `exe --self-test` 时新增 `FontNames().Length >= 5` 检查；本次构建通过，说明原生壳能读取到系统字体。
+- 主题页交互：在 Edge 157（与 WebView2 同为 Chromium 内核）加载 `--mode webview2` 的 QA 构建产物，20 项断言通过：页面可打开、启用/关闭、字体选择与预览、背景色实际渲染、文字色变量、对比度提示、刷新后字体与颜色保留、登录页沿用背景色/派生表面色/字体、字体下拉 93 项、恢复默认清除设置、无脚本错误。原始结果见 [windows-custom-theme-20261128.json](verification/windows-custom-theme-20261128.json)。
+- 截图：[主题页顶部](screenshots/windows-custom-theme.png)、[配色与界面预览](screenshots/windows-custom-theme-colors.png)，取自上述 WebView2 构建产物。
+- 尚未覆盖：本机 WebView2 Runtime 158 在受限测试会话中 `msedgewebview2.exe` 启动即崩溃（`msedge.dll` 0x80000003），未取得端到端 WebView2 窗口截图；WebView2 内的完整主题交互仍需在正常桌面环境执行 `npm run test:windows` 后运行 `exe --qa` 复核。Edge 验证不能替代所有 WebView2 Runtime 版本。
+- 自定义主题只写入本机 `localStorage`（键 `aoki-custom-theme-v1`），没有新增网络请求、账号字段或数据上传。

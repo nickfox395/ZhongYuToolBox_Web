@@ -11,6 +11,7 @@ using System.Web.Script.Serialization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Markup;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
@@ -207,6 +208,7 @@ internal sealed class ToolboxWindow : Window {
                     int dark = args.ContainsKey("dark") && Convert.ToBoolean(args["dark"]) ? 1 : 0;
                     DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(this).Handle, 20, ref dark, 4); result = true; break;
                 }
+                case "listFonts": result = FontNames(); break;
                 case "qaGuestStatus": {
                     if (!qa) throw new Exception("未知方法");
                     var core = guest == null ? null : guest.CoreWebView2;
@@ -239,6 +241,31 @@ internal sealed class ToolboxWindow : Window {
         var path = Path.Combine(profile, "deviceid.txt");
         if (File.Exists(path)) { Guid saved; if (Guid.TryParse(File.ReadAllText(path), out saved)) return saved.ToString(); }
         var id = Guid.NewGuid().ToString(); File.WriteAllText(path, id); return id;
+    }
+    // 已安装字体：WPF 的字体集合即系统字体目录，按中文 / 英文名称优先返回。
+    // 仅由受信任的本地页面通过消息桥调用，不接受任何参数或路径。
+    static string[] FontNames() {
+        var names = new List<string>();
+        var chinese = XmlLanguage.GetLanguage("zh-CN");
+        var english = XmlLanguage.GetLanguage("en-US");
+        foreach (var family in Fonts.SystemFontFamilies) {
+            string name = null;
+            try {
+                var localized = family.FamilyNames;
+                if (localized != null) {
+                    if (localized.ContainsKey(chinese)) name = localized[chinese];
+                    else if (localized.ContainsKey(english)) name = localized[english];
+                    else foreach (var pair in localized) { if (!String.IsNullOrWhiteSpace(pair.Value)) { name = pair.Value; break; } }
+                }
+                if (String.IsNullOrWhiteSpace(name)) name = family.Source;
+            } catch { }
+            if (String.IsNullOrWhiteSpace(name)) continue;
+            name = name.Trim();
+            if (name.Length > 80 || names.Contains(name)) continue;
+            names.Add(name);
+        }
+        names.Sort(StringComparer.CurrentCulture);
+        return names.ToArray();
     }
     string BeginSave(string filename) {
         if (saves.Count >= 4) throw new Exception("同时保存的文件过多");
@@ -294,6 +321,7 @@ internal sealed class ToolboxWindow : Window {
             if (!IsRemote("https://sxz.api.zykj.org/api") || IsRemote("https://zykj.org.evil.test/") || IsRemote("file:///etc/passwd") || !IsLocal("https://toolbox.local/index.html") || IsLocal("https://toolbox.local.evil.test/")) throw new Exception("域名边界失败");
             if (!ValidDevUrl("http://127.0.0.1:5174/") || ValidDevUrl("http://127.0.0.1.evil.test:5174/") ||
                 ValidDevUrl("https://127.0.0.1:5174/") || ValidDevUrl("http://user@127.0.0.1:5174/") || ValidDevUrl("http://127.0.0.1:5174/remote")) throw new Exception("开发地址边界失败");
+            if (FontNames().Length < 5) throw new Exception("字体枚举失败");
             var path = Path.Combine(Path.GetTempPath(), "zytb-test-" + Guid.NewGuid().ToString("N") + ".bin");
             try {
                 File.WriteAllBytes(path, new byte[] { 9 });
@@ -306,7 +334,7 @@ internal sealed class ToolboxWindow : Window {
                 var canceled = new SaveSession(path); var temporary = canceled.Temporary; canceled.Abort();
                 if (File.Exists(temporary) || !File.Exists(path)) throw new Exception("取消保存错误");
             } finally { if (File.Exists(path)) File.Delete(path); }
-            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "self-test.json"), "{\"passed\":true,\"checks\":[\"template whitelist\",\"host boundary\",\"chunk offset\",\"atomic replace\",\"cancel cleanup\"]}");
+            File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "self-test.json"), "{\"passed\":true,\"checks\":[\"template whitelist\",\"host boundary\",\"chunk offset\",\"atomic replace\",\"cancel cleanup\",\"font enumeration\"]}");
             return 0;
         } catch (Exception ex) { File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "self-test.json"), ex.ToString()); return 1; }
     }
