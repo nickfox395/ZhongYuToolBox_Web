@@ -5,6 +5,7 @@ import { initializeTheme, setThemeMode, resolveDarkMode } from '../src/composabl
 import { buildInjectJS } from '../src/composables/useWebviewInject'
 import { featureQa } from './features-qa'
 import { customThemeQa } from './custom-theme-qa'
+import { uploadDateQa } from './upload-date-qa'
 
 const checks: string[] = []
 function check(ok: boolean, message: string) {
@@ -32,6 +33,7 @@ async function main() {
   check(resolveDarkMode('light', true) === false && resolveDarkMode('dark', false) === true && resolveDarkMode('system', true) === true && resolveDarkMode('system', false) === false, '系统变化不覆盖手动选择')
   if (old) setThemeMode(old as any); else localStorage.removeItem('aoki-theme-mode')
   await customThemeQa(check)
+  await uploadDateQa(check)
   const originals = await Promise.all([
     imageFile(400, 600, 'image/png', 'portrait.png'), imageFile(600, 400, 'image/jpeg', 'landscape.jpg'), imageFile(400, 400, 'image/webp', 'square.webp')
   ])

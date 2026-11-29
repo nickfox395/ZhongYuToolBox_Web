@@ -37,6 +37,8 @@ Windows 发布包不包含 Everything 扫描程序，不执行风险扫描。
 应用 Emil Design Engineering 的交互规则，参考 Wise Design 的层级、留白与圆角。
 
 云笔记：
+凌晨上传：OSS 上传目录按北京时间（UTC+8）生成，并优先使用 STS 响应的
+服务端 Date；修复北京时间 00:00—08:00 的 Access denied by authorizer's policy。
 “PDF上传”：本机检查 CropBox 与已有旋转，只把可见竖版页逆时针旋转 90°。
 内容随之旋转，横版/方形页不动，原文件不覆盖，矢量内容保留。
 整页等比例适配 2880×1800 横版画布，居中留白，不裁切。

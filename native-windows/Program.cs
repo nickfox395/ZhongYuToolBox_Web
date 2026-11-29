@@ -148,7 +148,7 @@ internal sealed class ToolboxWindow : Window {
             var origin = e.Request.Headers.Contains("Origin") ? e.Request.Headers.GetHeader("Origin") : LocalOrigin;
             if (origin.Contains("\r") || origin.Contains("\n")) origin = LocalOrigin;
             var allowHeaders = e.Request.Headers.Contains("Access-Control-Request-Headers") ? e.Request.Headers.GetHeader("Access-Control-Request-Headers") : "*";
-            var cors = "Access-Control-Allow-Origin: " + origin + "\r\nAccess-Control-Allow-Credentials: true\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, HEAD, OPTIONS, PATCH\r\nAccess-Control-Allow-Headers: " + allowHeaders + "\r\nAccess-Control-Expose-Headers: ETag, x-oss-request-id, x-oss-hash-crc64ecma, Content-Length, Content-Type\r\n";
+            var cors = "Access-Control-Allow-Origin: " + origin + "\r\nAccess-Control-Allow-Credentials: true\r\nAccess-Control-Allow-Methods: GET, POST, PUT, DELETE, HEAD, OPTIONS, PATCH\r\nAccess-Control-Allow-Headers: " + allowHeaders + "\r\nAccess-Control-Expose-Headers: Date, ETag, x-oss-request-id, x-oss-hash-crc64ecma, Content-Length, Content-Type\r\n";
             if (e.Request.Method == "OPTIONS") {
                 e.Response = environment.CreateWebResourceResponse(new MemoryStream(), 204, "No Content", cors); return;
             }

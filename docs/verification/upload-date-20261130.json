@@ -1,0 +1,35 @@
+{
+  "passed": true,
+  "scope": "OSS 上传目录北京时间修复（Access denied by authorizer's policy）",
+  "version": "1.1.16-delta",
+  "date": "2026-11-30",
+  "reportedAt": "2026-11-30 00:22 +08:00",
+  "cause": "上传路径使用 UTC 日期（20261129），学校 STS 按北京时间授权（20261130）",
+  "nodeChecks": [
+    "UTC 16:22 属于北京时间次日",
+    "UTC 15:59 仍是北京时间当天",
+    "带 +08:00 的 ISO 时间",
+    "跨年",
+    "闰日",
+    "Date 输入",
+    "时间戳输入",
+    "非法时间回退当前北京时间",
+    "空值回退当前北京时间",
+    "默认使用当前北京时间"
+  ],
+  "bundledRegression": {
+    "file": "tests/upload-date-qa.ts",
+    "assertions": 11,
+    "note": "包含 STS 响应头 Date 解析；随 npm run test:windows 打入 QA 页。"
+  },
+  "build": {
+    "vue-tsc": "passed",
+    "webview2QaBuild": "passed",
+    "nativeSelfTest": "passed"
+  },
+  "notCovered": [
+    "真实学校账号在凌晨 00:00—08:00 上传到官方 OSS 的在线联调。",
+    "本机 WebView2 Runtime 158 在受限测试会话中启动即崩溃，未在真实 WebView2 窗口执行 upload-date QA。",
+    "服务端 STS 未暴露 Date 响应头时的时钟偏差；此时回退本机北京时间。"
+  ]
+}
