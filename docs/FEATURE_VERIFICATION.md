@@ -71,3 +71,23 @@ npm run test:windows
 `test:windows` 生成独立 QA 包；运行生成的 exe 加 `--qa` 后在该目录得到 `qa-result.json`、PDF 和画板导出文件。正式包不会包含 QA 页面。浏览器开发服务器下打开 `tests/board-export.html` 可手动重跑导出测试。macOS 云端工作流执行 iOS 原生编译、Swift 检查和模拟器 UI 测试。
 
 未进行真实官方删除、笔记上传、回复发送、选课提交或设备配置操作。核心本地逻辑及已列出的接口契约通过，真实业务和设备差异仍不能标为全部正常。对已通过的实测结果信心高；对未覆盖的线上/真机项目状态未知。
+
+## 2026-11-28 · Windows 自定义主题（1.1.16-delta）
+
+新增 Windows 版「自定义主题」：中文字体与英文字体可分别设置，并可修改背景色与文字色，立即生效并保存在本机。本轮核查范围与证据如下。
+
+- 纯函数与状态回归：颜色归一化与非法值拒绝、浅色/深色方案推导、WCAG 对比度、中英文字体栈顺序与去重、字体名 CSS 注入过滤、空字体名回落、CSS 变量落地、字体实际应用、持久化、旧版单字体设置迁移、关闭清理与恢复默认，共 25 条断言写入 [tests/custom-theme-qa.ts](../tests/custom-theme-qa.ts)，随 `npm run test:windows` 打入 QA 页。
+- 原生字体枚举：`native-windows/Program.cs` 新增 `listFonts`（WPF `Fonts.SystemFontFamilies`，按中文 / 英文名称去重排序），构建脚本执行 `exe --self-test` 时新增 `FontNames().Length >= 5` 检查；本次构建通过，说明原生壳能读取到系统字体。
+- 主题页交互：在 Edge 157（与 WebView2 同为 Chromium 内核）加载 `--mode webview2` 的生产构建，20 项断言通过：页面可打开、启用/关闭、英文字体与中文字体分别选择、字体预览、背景色实际渲染、文字色变量、对比度提示、刷新后中英文字体与颜色保留、登录页沿用背景色/派生表面色/中英文字体、字体下拉 90 项、恢复默认清除设置、无脚本错误。原始结果见 [windows-custom-theme-20261128.json](verification/windows-custom-theme-20261128.json)。
+- 截图：[主题页顶部](screenshots/windows-custom-theme.png)、[配色与界面预览](screenshots/windows-custom-theme-colors.png)，取自上述 WebView2 构建产物。
+- 尚未覆盖：本机 WebView2 Runtime 158 在受限测试会话中 `msedgewebview2.exe` 启动即崩溃（`msedge.dll` 0x80000003），未取得端到端 WebView2 窗口截图；WebView2 内的完整主题交互仍需在正常桌面环境执行 `npm run test:windows` 后运行 `exe --qa` 复核。Edge 验证不能替代所有 WebView2 Runtime 版本。
+- 自定义主题只写入本机 `localStorage`（键 `aoki-custom-theme-v1`），没有新增网络请求、账号字段或数据上传。
+
+## 2026-11-30 · 凌晨上传 403 修复
+
+北京时间 00:22 上传 PDF 报 `Access denied by authorizer's policy`。原因是 OSS 上传目录用 UTC 日期生成（当时为 `20261129`），而学校 STS 按北京时间授权（`20261130`），路径不在授权目录内。
+
+- 修复：新增 [src/utils/beijingDate.ts](../src/utils/beijingDate.ts) 统一按 UTC+8 生成上传目录；[src/utils/oss.ts](../src/utils/oss.ts) 优先读取 STS 响应头的服务端 `Date`，没有暴露时回退本机北京时间，不再使用 `toISOString()` 的 UTC 日期。
+- WebView2 原生化：`native-windows/Program.cs` 的 CORS 暴露 `Date` 响应头，使真实 WebView2 能读取服务端时间。
+- 验证：Node 直接执行日期测试 10 项通过（00:22、15:59、跨年、闰日、Date/时间戳输入、非法值回退）；内置 [tests/upload-date-qa.ts](../tests/upload-date-qa.ts) 11 项断言随 QA 包构建通过，包含模拟 STS 响应头 `Date` 的解析。`vue-tsc`、WebView2 QA 构建与原生 `--self-test` 均通过。原始结果见 [upload-date-20261130.json](verification/upload-date-20261130.json)。
+- 未覆盖：未使用真实学校账号在凌晨向官方 OSS 实际上传；本机 WebView2 Runtime 158 在受限会话中启动即崩溃，upload-date QA 未在真实 WebView2 窗口执行。服务端未暴露 `Date` 时依赖本机时钟，需保持系统时间正确。

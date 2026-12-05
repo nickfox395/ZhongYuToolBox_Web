@@ -68,6 +68,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/linspirer/LinspirerView.vue'),
     meta: { title: '领创' }
   },
+  { path: '/theme', name: 'theme', component: () => import('@/views/ThemeView.vue'), meta: { title: '自定义主题' } },
   { path: '/advance', name: 'advance', component: () => import('@/views/AdvanceView.vue'), meta: { title: '高级选项' } },
   { path: '/apps', name: 'app-downloads', component: () => import('@/views/AppDownloadsView.vue'), meta: { title: '中育应用下载' } },
   { path: '/dev', name: 'dev', component: () => import('@/views/DevelopView.vue'), meta: { title: '开发工具' } },
@@ -85,7 +86,7 @@ const router = createRouter({
 // 未登录拦截（登录页除外）
 router.beforeEach((to) => {
   const auth = useAuthStore()
-  const publicPages = ['/login', '/about', '/donate', '/apps']
+  const publicPages = ['/login', '/about', '/donate', '/apps', '/theme']
   if (!publicPages.includes(to.path) && !auth.isLoggedIn) {
     return { path: '/login' }
   }

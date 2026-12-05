@@ -7,6 +7,7 @@
 import OSS from 'ali-oss'
 import CryptoJS from 'crypto-js'
 import { PLATFORM } from '@/config'
+import { beijingDateStamp } from '@/utils/beijingDate'
 
 /** 上传类型 -> fc 数值映射（复刻 V_MAP） */
 const V_MAP: Record<string, number> = {
@@ -66,6 +67,8 @@ export interface StsCredential {
   securityToken: string
   bucket?: string
   endpoint?: string
+  /** STS 响应头里的服务器时间；用于按服务端北京时间确定授权目录。 */
+  serverDate?: string
 }
 
 /** 请求 STS 临时凭证（复刻 GenerateTokenV2Async 调用） */
@@ -103,6 +106,8 @@ export async function generateStsToken(
     throw new Error(`服务器响应错误(${resp.status}): ${errorText.substring(0, 100)}`)
   }
 
+  // 优先使用学校服务器返回的 Date；浏览器 / WebView2 未暴露时回退到本机北京时间。
+  const serverDate = resp.headers.get('date') || ''
   const responseText = await resp.text()
   let data: any
   try {
@@ -111,7 +116,7 @@ export async function generateStsToken(
     throw new Error('服务器返回数据格式错误，请重新登录后再试')
   }
   if (!data.result) throw new Error('获取 token 失败: ' + JSON.stringify(data))
-  return data.result as StsCredential
+  return { ...(data.result as StsCredential), serverDate }
 }
 
 /**
@@ -131,9 +136,10 @@ export async function uploadFile(
 ): Promise<string> {
   const nonce = nonceInput.trim() || generateNonce()
   const remoteFileName = fileNameInput.trim() || (file as File).name
-  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '')
 
   const result = await generateStsToken(userId, fc, nonce)
+  // 授权目录必须与学校 STS 的北京时间一致，不能使用 UTC 日期。
+  const dateStr = beijingDateStamp(result.serverDate)
 
   if (PLATFORM === 'android') {
     const remoteFile = `${fc}/${FR}/${userId}/${dateStr}/${nonce}/${remoteFileName}`

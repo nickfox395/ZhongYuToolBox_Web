@@ -16,6 +16,7 @@ import { setupPlusBackButton } from './utils/plusBack'
 import { logError } from './utils/errorText'
 import { ElMessage } from 'element-plus'
 import { initializeTheme } from './composables/useTheme'
+import { initializeCustomTheme } from './composables/useCustomTheme'
 
 // 内嵌 App（electron / plus）直接请求资源与接口，不需要、也不应发送 Referer 头
 // （避免中育服务端按 Referer 校验导致图片/资源被拦截）。浏览器模式保持默认行为。
@@ -28,6 +29,7 @@ if (!IS_BROWSER) {
 
 if (IS_AOKI) {
   initializeTheme()
+  initializeCustomTheme()
 }
 if (PLATFORM === 'android') document.documentElement.classList.add('android-edition')
 

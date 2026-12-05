@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { customTheme } from './useCustomTheme'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 const STORAGE_KEY = 'aoki-theme-mode'
@@ -11,7 +12,8 @@ function applyTheme() {
   const host = (window as any).nativeHost
   const dark = resolveDarkMode(themeMode.value, host?.kind === 'android' ? host.systemDark : systemTheme?.matches ?? false)
   document.documentElement.classList.toggle('dark', dark)
-  ;(window as any).nativeHost?.setThemeDark(dark).catch(() => {})
+  // 自定义主题会按所选背景色决定标题栏明暗，避免系统主题变化覆盖。
+  if (!customTheme.enabled) (window as any).nativeHost?.setThemeDark(dark).catch(() => {})
 }
 export function setThemeMode(mode: ThemeMode) {
   if (!['light', 'dark', 'system'].includes(mode)) return

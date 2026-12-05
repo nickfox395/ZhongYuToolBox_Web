@@ -43,6 +43,7 @@
     resizeEmbedded: args => call('resizeEmbedded', args),
     closeEmbedded: args => call('closeEmbedded', args),
     getEmbeddedState: args => call('getEmbeddedState', args),
+    listFonts: () => call('listFonts'),
     setThemeDark: dark => call('setThemeDark', { dark })
   };
   Object.defineProperty(window, 'nativeHost', { value: Object.freeze(host) });

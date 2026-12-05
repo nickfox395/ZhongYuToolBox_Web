@@ -56,6 +56,20 @@
 
 安装包不包含账号、密码、Token 或个人笔记。Windows 同一系统用户的不同便携版本复用 `%LOCALAPPDATA%\ZhongYuToolbox-aoki-WebView2` 的既有登录缓存；自动登录不等于账号被打进安装包。
 
+## Windows 自定义主题（2026-11-28）
+
+Windows 版新增「自定义主题」：左侧菜单「自定义主题」，或点顶栏右侧的画笔按钮进入。
+
+- **界面字体**：中文与英文可分别设置。读取本机已安装字体（WebView2 原生 `listFonts` 字体集合，无需联网或额外权限），可搜索选择，也可直接输入任意已安装字体名称；英文优先渲染 Latin 字符，中文渲染汉字，未安装时自动回退到系统字体。
+- **背景与文字颜色**：取色器或 `#RGB` / `#RRGGBB` 输入，卡片、输入框、菜单和弹窗会在所选颜色上自动派生明暗层次，并显示 WCAG 对比度等级。
+- **立即生效、本机保存**：修改后立刻应用并写入本机 `localStorage`，刷新或重启仍保留；关闭开关恢复浅色 / 深色外观，「恢复默认外观」清除自定义设置。
+- 设置只影响本机界面，不写入账号、不同步其他设备，也不会修改笔记内容。
+
+<p><img src="docs/screenshots/windows-custom-theme.png" alt="Windows 版自定义主题页面：选择已安装字体，深色背景与浅色文字实时生效" width="640"></p>
+<p><img src="docs/screenshots/windows-custom-theme-colors.png" alt="自定义主题的快速配色、对比度提示与界面预览" width="640"></p>
+
+验证：WebView2 壳构建时 `--self-test` 覆盖原生字体枚举；主题页在 Edge（与 WebView2 同内核）加载 WebView2 构建产物完成 20 项交互回归，证据见 [功能核查记录](docs/FEATURE_VERIFICATION.md) 与 [windows-custom-theme-20261128.json](docs/verification/windows-custom-theme-20261128.json)。
+
 ## 2026-10-18 · 退登、相册与上传修复
 
 **Windows / Android 正式版仍为 1.1.15，请重新下载附件覆盖安装；iOS 独立发布 [1.1.15 Beta 3](https://github.com/nickfox395/ZhongYuToolBox_Web/releases/tag/v1.1.15-ios-beta3)，内部构建号 10115.3，继续作为 Pre-release 内测。**

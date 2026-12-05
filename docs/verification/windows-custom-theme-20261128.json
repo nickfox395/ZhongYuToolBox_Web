@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "scope": "Windows 自定义主题：中英文字体、背景色、文字色",
+  "version": "1.1.16-delta",
+  "date": "2026-11-28",
+  "engine": "Microsoft Edge 157.0.4341.60 (Chromium) loading the --mode webview2 production build",
+  "checks": [
+    "WebView2 构建启用 windows-edition 外观",
+    "自定义主题页面可打开",
+    "开启后 html 写入 custom-theme 类",
+    "开启状态写入 localStorage",
+    "自定义主题覆盖 --canvas 变量",
+    "英文字体与中文字体分别应用到界面且顺序正确",
+    "字体预览同步使用中英文字体",
+    "背景色实际渲染为所选颜色",
+    "文字色写入 CSS 变量",
+    "颜色与中英文字体设置持久化",
+    "对比度提示可见",
+    "主题页面截图已保存",
+    "刷新后自定义背景保留",
+    "刷新后中英文字体保留",
+    "登录页沿用自定义背景色",
+    "登录卡片使用派生的表面色",
+    "登录页沿用中英文字体",
+    "字体下拉包含本机已安装字体（90 项）",
+    "恢复默认后清除主题类与本地设置",
+    "主题页面无脚本错误"
+  ],
+  "optionCount": 90,
+  "screenshots": [
+    "docs/screenshots/windows-custom-theme.png",
+    "docs/screenshots/windows-custom-theme-colors.png"
+  ],
+  "bundledRegression": {
+    "file": "tests/custom-theme-qa.ts",
+    "assertions": 25,
+    "note": "随 npm run test:windows 打入 QA 页；需运行 exe --qa 后在真实 WebView2 中执行，包含旧版单字体设置迁移。"
+  },
+  "webview2SelfTest": {
+    "passed": true,
+    "check": "FontNames().Length >= 5",
+    "note": "构建脚本执行 exe --self-test，验证原生 listFonts 可读取系统字体。"
+  },
+  "notCovered": [
+    "本机 WebView2 Runtime 158 在受限测试会话中启动即崩溃（msedge.dll 0x80000003），未取得端到端 WebView2 窗口截图。",
+    "WebView2 内 listFonts 消息桥的完整页面交互仍需在正常桌面环境运行 npm run test:windows 后执行 exe --qa 复核。",
+    "所有 Windows 版本与 WebView2 Runtime 版本的字体集合差异。"
+  ]
+}

@@ -31,7 +31,7 @@ fs.mkdirSync(output, { recursive: true })
 const framework = path.join(process.env.WINDIR, 'Microsoft.NET/Framework64/v4.0.30319')
 const exe = path.join(output, '中育工具箱-aoki.exe')
 const version = JSON.parse(fs.readFileSync('package.json', 'utf8')).version
-if (!/^\d+\.\d+\.\d+-aoki$/.test(version)) throw new Error('Invalid aoki release version')
+if (!/^\d+\.\d+\.\d+-(?:aoki|delta)$/.test(version)) throw new Error('Invalid Windows release version')
 const assemblyVersion = path.join(root, '.local', `windows-version-${stamp}.cs`)
 fs.writeFileSync(assemblyVersion, `using System.Reflection;\n[assembly: AssemblyVersion("${version.split('-')[0]}.0")]\n[assembly: AssemblyFileVersion("${version.split('-')[0]}.0")]\n[assembly: AssemblyInformationalVersion("${version}")]\n`)
 const refs = ['System.dll', 'System.Core.dll', 'System.Web.Extensions.dll', 'System.Net.Http.dll', 'System.Xaml.dll',
