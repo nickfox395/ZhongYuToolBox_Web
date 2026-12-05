@@ -1,5 +1,8 @@
 # ZhongYuToolBox · Windows / Android / iOS aoki edition
 
+> [!IMPORTANT]
+> **本仓库已停更。** 最新版本请见 [Loshop-Studio/ZhongYuToolBox_Next](https://github.com/Loshop-Studio/ZhongYuToolBox_Next)。
+
 基于 [Loshop-Studio/ZhongYuToolBox_Web](https://github.com/Loshop-Studio/ZhongYuToolBox_Web) 的独立 Windows / Android / iOS 改造版。原作者 **Loshop**；新增 co-author **aoki**。感谢原作者及所有贡献者，保留原有“支持作者”入口与捐赠对象。本 fork 不代表中育官方或原作者发布。
 
 ## **如何在应用内反馈问题**
